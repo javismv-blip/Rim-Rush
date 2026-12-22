@@ -234,7 +234,7 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjus
 </style>
 <canvas id="stage"></canvas>
 <div id="screen"><div id="lobby">
-<header><div class="flex"><div class="logo"><svg viewBox="0 0 40 40"><path fill="#c4ff40" d="M10 3h26L22 17h12L5 38l10-17H2Z"/></svg>RIM<i>RUSH</i></div><span class="tag">5 ON 5</span></div><div class="flex"><button id="career">My career</button><button class="ghost" id="sound" aria-label="Sound"></button><button class="ghost" id="guide">How to play</button></div></header>
+<header><div class="flex"><div class="logo"><svg viewBox="0 0 40 40"><path fill="#c4ff40" d="M10 3h26L22 17h12L5 38l10-17H2Z"/></svg>RIM<i>RUSH</i></div><span class="tag">5 ON 5</span></div><div class="flex"><button id="account">Log in / Sign up</button><button id="career">My career</button><button class="ghost" id="sound" aria-label="Sound"></button><button class="ghost" id="guide">How to play</button></div></header>
 <div class="row" id="intro"><h1>Pick your squad<span style="color:var(--lime)">.</span></h1><span class="tag" id="record"></span></div>
 <div id="clubs"></div>
 <div class="row" id="choose"><div class="eyebrow">Choose your starter</div><div class="meta" id="arena"></div></div>
@@ -246,7 +246,7 @@ html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjus
 <div id="hint"></div><div id="toast" hidden></div><div id="status"></div>
 <div id="stick"><div id="knob"></div></div><div id="buttons"><button id="mainBtn"></button><button id="altBtn"></button><button id="skillBtn"></button></div></section>
 <div id="replay" hidden><b>REPLAY &nbsp; • &nbsp; ½ SPEED</b><button class="ghost" id="exitReplay">Back</button></div><div id="modal" hidden><div class="sheet" id="sheet"></div></div>
-<script>
+<script src="firebase-config.js"></script><script>
 'use strict'
 const $=id=>document.getElementById(id), canvas=$('stage')
 let c=canvas.getContext('2d'),W,H,D,portrait
@@ -265,7 +265,7 @@ let team=4,rival=26,starter=0,wins=0,losses=0,sound=true
 try{[wins,losses,sound,cups=0,personalBest=0,lefty=false]=JSON.parse(localStorage.getItem('rimrush-record'))||[0,0,true]}catch{}
 let controlPrefs={stick:100,buttons:100,sensitivity:110,opacity:100};
 try{const saved=JSON.parse(localStorage.getItem('rimrush-controls'));for(const k of Object.keys(controlPrefs)){if(Number.isFinite(saved?.[k]))controlPrefs[k]=Math.max(k==='opacity'?40:65,Math.min(k==='opacity'?100:145,saved[k]))}}catch{}
-function applyControls(){const root=document.documentElement.style;root.setProperty('--stick-size',controlPrefs.stick/100);root.setProperty('--button-size',controlPrefs.buttons/100);root.setProperty('--control-opacity',controlPrefs.opacity/100);try{localStorage.setItem('rimrush-controls',JSON.stringify(controlPrefs))}catch{}}
+function applyControls(){queueCloudSave();const root=document.documentElement.style;root.setProperty('--stick-size',controlPrefs.stick/100);root.setProperty('--button-size',controlPrefs.buttons/100);root.setProperty('--control-opacity',controlPrefs.opacity/100);try{localStorage.setItem('rimrush-controls',JSON.stringify(controlPrefs))}catch{}}
 applyControls();
 function controlSettings(tab){
  const fields=[['stick','Joystick size',65,145],['buttons','Action button size',65,145],['sensitivity','Movement sensitivity',65,145],['opacity','Control opacity',40,100]];
@@ -274,7 +274,7 @@ function controlSettings(tab){
  $('defaultControls').onclick=()=>{controlPrefs={stick:100,buttons:100,sensitivity:110,opacity:100};applyControls();controlSettings(tab)};
  $('doneControls').onclick=()=>panel(false,tab)
 }
-function savePrefs(){try{localStorage.setItem('rimrush-record',JSON.stringify([wins,losses,sound,cups,personalBest,lefty]))}catch{}}
+function savePrefs(){queueCloudSave();try{localStorage.setItem('rimrush-record',JSON.stringify([wins,losses,sound,cups,personalBest,lefty]))}catch{}}
 function athlete(t,i){
  const club=teams[t],name=club.names[i],ratings=specs[i].map((v,k)=>clamp(v+[0,2,-2,1][(t+i+k)%4]+[3,-4,1,5,-2,0,-5,4,2,-3][t%10],55,99))
  return {club,name,last:name.split(' ')[1],i,num:numbers[t][i],role:roles[i],pos:positions[i],skin:skins[(t*3+[3,0,1,2,4][i])%5],hair:(i+t*2)%5,ratings,shoot:ratings[0],finish:ratings[1],speed:ratings[2],def:ratings[3]}
@@ -463,6 +463,7 @@ function readSave(){
 }
 career=readSave()
 function persist(){
+ queueCloudSave();
  try{localStorage.setItem(saveKey,JSON.stringify(career));saveProblem=false}catch{saveProblem=true}
 }
 function season(d){
@@ -1559,5 +1560,53 @@ function frame(stamp){
  else if(phase==='menu'&&stamp-lastMenu>70){lastMenu=stamp;time=stamp/1000;render(dt)}
  requestAnimationFrame(frame)
 }
-resize();lobby();requestAnimationFrame(frame)
+var cloudUser,cloudDB,cloudAuth,cloudSDK,cloudTimer,cloudReady,cloudBusy;
+function queueCloudSave(){if(!cloudReady||!cloudUser||cloudBusy)return;clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>pushCloud().catch(()=>{$('account').textContent='Account · save pending'}),500)}
+const cloudKeys=['rimrush-career-v1','rimrush-record','rimrush-controls'];
+function snapshot(){return Object.fromEntries(cloudKeys.map(k=>[k,localStorage.getItem(k)]))}
+function restoreSnapshot(data){for(const k of cloudKeys){if(typeof data?.[k]==='string')localStorage.setItem(k,data[k]);else localStorage.removeItem(k)}}
+async function pushCloud(){if(!cloudUser||!cloudReady)return;await cloudSDK.setDoc(cloudSDK.doc(cloudDB,'players',cloudUser.uid),{data:snapshot(),updatedAt:cloudSDK.serverTimestamp()});$('account').textContent='Account · saved'}
+async function initCloud(){
+ const config=window.RIM_RUSH_FIREBASE_CONFIG;
+ if(!config?.apiKey||!config?.projectId)return;
+ const [app,auth,db]=await Promise.all(['app','auth','firestore'].map(x=>import('https://www.gstatic.com/firebasejs/10.14.1/firebase-'+x+'.js')));
+ cloudSDK={...auth,...db};const instance=app.initializeApp(config);cloudAuth=auth.getAuth(instance);cloudDB=db.getFirestore(instance);
+ auth.onAuthStateChanged(cloudAuth,async user=>{
+  cloudBusy=true;cloudReady=false;cloudUser=user;
+  try{
+   const previous=localStorage.getItem('rimrush-cloud-uid');
+   if(user){
+    const remote=await db.getDoc(db.doc(cloudDB,'players',user.uid));
+    if(previous!==user.uid){
+     if(!previous)localStorage.setItem('rimrush-guest-backup',JSON.stringify(snapshot()));
+     if(remote.exists())restoreSnapshot(remote.data().data);
+     else if(previous)restoreSnapshot({});
+     localStorage.setItem('rimrush-cloud-uid',user.uid);
+     if(!remote.exists())await db.setDoc(db.doc(cloudDB,'players',user.uid),{data:snapshot(),updatedAt:db.serverTimestamp()});
+     location.reload();return;
+    }
+    cloudReady=true;$('account').textContent='Account · cloud save';
+   }else if(previous){
+    restoreSnapshot(JSON.parse(localStorage.getItem('rimrush-guest-backup')||'{}'));localStorage.removeItem('rimrush-cloud-uid');location.reload();return;
+   }else $('account').textContent='Log in / Sign up';
+  }catch(e){$('account').textContent='Account · sync error';if($('authStatus'))$('authStatus').textContent=e.message}
+  finally{cloudBusy=false}
+ });
+}
+function accountPanel(){
+ if(cloudUser){
+  modal('<h2>Your account</h2><p id="accountEmail"></p><p id="authStatus">Cloud saves include career progress and controls.</p><button id="syncNow">Save now</button><button id="signOut">Log out</button><button id="closeAccount">Back</button>');
+  $('accountEmail').textContent=cloudUser.email||'Signed in';
+  $('syncNow').onclick=async()=>{try{await pushCloud();$('authStatus').textContent='Saved to cloud.'}catch(e){$('authStatus').textContent=e.message}};
+  $('signOut').onclick=async()=>{try{await pushCloud();await cloudSDK.signOut(cloudAuth)}catch(e){$('authStatus').textContent=e.message}};
+ }else{
+  modal('<h2>Rim Rush account</h2><p>Save your career across devices.</p><input id="authEmail" type="email" autocomplete="email" placeholder="Email" style="font-size:16px;padding:12px"><input id="authPassword" type="password" autocomplete="current-password" placeholder="Password (6+ characters)" style="font-size:16px;padding:12px"><p id="authStatus"></p><button id="logIn">Log in</button><button id="signUp">Create account</button><button id="resetPassword">Reset password</button><button id="closeAccount">Continue as guest</button>');
+  const act=async mode=>{if(!cloudAuth){$('authStatus').textContent='Cloud accounts are not configured yet. Guest progress is still saved on this device.';return}try{const email=$('authEmail').value.trim(),password=$('authPassword').value;$('authStatus').textContent='Connecting…';if(mode==='reset'){await cloudSDK.sendPasswordResetEmail(cloudAuth,email);$('authStatus').textContent='Password reset email requested.'}else if(mode==='signup')await cloudSDK.createUserWithEmailAndPassword(cloudAuth,email,password);else await cloudSDK.signInWithEmailAndPassword(cloudAuth,email,password)}catch(e){$('authStatus').textContent=e.message}};
+  $('logIn').onclick=()=>act('login');$('signUp').onclick=()=>act('signup');$('resetPassword').onclick=()=>act('reset');
+ }
+ $('closeAccount').onclick=()=>{$('modal').hidden=true}
+}
+$('account').onclick=accountPanel;
+resize();lobby();requestAnimationFrame(frame);
+initCloud().catch(()=>{$('account').textContent='Account · offline'});
 </script></html>

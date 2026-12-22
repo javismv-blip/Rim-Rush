@@ -1,0 +1,58 @@
+const step=(s)=>{for(let j=0;j<Math.round(s*90)&&phase==='live';j++)tick(1/90)}
+sound=false
+begin()
+assert.equal(players.length,10);assert.equal(active.i,0)
+stickX=1;stickY=1;step(.24);assert(active.y>0&&active.x>-1.7)
+stickX=stickY=0
+let src=active;doAction(1);assert(active!==src);assert.equal(flight.type,'pass');step(.8);assert(handler)
+begin();shotClock=.01;step(.1);assert(dead);step(1.25);assert.equal(handler.side,1)
+begin();reset(1);handler.x=0;active.x=-1;handler.safe=0;active.def=300;swipe(active);assert.equal(attack,0);assert.equal(active.stl,1)
+begin();reset(1);handler.x=0;active.x=-1;jump(active);active.height=.9;release(handler,.7);updateBall(.012);assert.equal(active.blk,1);assert(loose)
+$('mode').selectedIndex=3;begin();assert.equal(players.length,1);shootStart();step(.64);shootEnd();assert(flight.green);step(1);assert.equal(score[0],3);assert(highlights.length)
+reset(0);handler.x=11.6;handler.finish=95;release(active,1);assert(flight.dunk);step(.4);assert.equal(score[0],5)
+reset(0);active.x=9;stickX=-1;shootStart();step(.64);shootEnd();assert(active.fade>0)
+$('mode').selectedIndex=2;begin();clock=.01;step(.1);assert(overtime)
+begin();clock=.01;score=[2,0];step(.1);assert.equal(phase,'over')
+begin();clock=.01;score=[0,1];active.x=7;release(active,1);flight.made=true;step(2.5);assert.equal(phase,'over');assert.equal(score[0],2)
+console.log('Movement, passes, shot clock, steal, block, practice, timed shot, dunk, fadeaway, overtime, clock and buzzer verified')
+for(let L=0;L<3;L++){
+ let gameTime=0,home=0,away=0,cpuShots=0,blocks=0
+ for(let game=0;game<12;game++){
+  $('mode').selectedIndex=game%3;$('level').selectedIndex=L;team=game%4;rival=(team+1)%4;starter=game%5;begin()
+  for(let j=0;j<60*450&&phase==='live';j++){
+   if(!dead&&handler===active){
+    let d=dist(handler,rim(0))
+    if(d>6.3&&shotClock>2){stickX=1;stickY=-active.y*.24;if(openness(active)<1.5)dash(active)}
+    else {stickX=stickY=0;if(!charging)shootStart();else if(press>.48+.15*rand())shootEnd()}
+   }else{stickX=stickY=0;if(handler?.wind>.16&&handler.wind<.32&&dist(active,handler)<1.65)jump(active)}
+   tick(1/60)
+   if(j%3===0&&!dead)capture()
+   if(j%90===0){
+    assert.equal(+!!handler+ +!!flight+ +!!loose+ +(dead>0),1)
+    for(let p of players)assert(Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=13.5&&Math.abs(p.y)<=7.1)
+    assert.equal(active.side,0)
+    if(handler?.side===0)assert.equal(active,handler)
+    for(let s=0;s<=1;s++)assert.equal(mates(s).reduce((a,p)=>a+p.pts,0),score[s])
+   }
+  }
+  assert.equal(phase,'over')
+  gameTime+=elapsed;home+=score[0];away+=score[1];cpuShots+=mates(1).reduce((v,p)=>v+p.fga,0);blocks+=players.reduce((v,p)=>v+p.blk,0)
+ }
+ console.log({L,gameTime,home,away,cpuShots,blocks})
+}
+$('mode').selectedIndex=4;team=0;rival=3;begin()
+let before=cups
+for(let i=0;i<3;i++){
+ assert.equal(rival,[3,1,2][i])
+ score=[10,0];release(handler,1);flight.made=true;updateBall(2);assert.equal(phase,'over')
+ if(i<2)$('resume').onclick()
+}
+assert.equal(cups,before+1)
+$('mode').selectedIndex=5;begin()
+let oldWins=wins;let oldLosses=losses
+for(let k=0;k<100&&phase==='live';k++){
+ assert(shotValue(active)===3)
+ shootStart();step(.64);shootEnd();step(1.5)
+}
+assert.equal(phase,'over');assert(score[0]>0);assert.equal(score[0],personalBest);assert.equal(wins,oldWins);assert.equal(losses,oldLosses)
+console.log('Cup progression, championship, shooting spots and high score verified')

@@ -258,7 +258,7 @@ let team=4,rival=26,starter=0,wins=0,losses=0,sound=true
 try{[wins,losses,sound,cups=0,personalBest=0,lefty=false]=JSON.parse(localStorage.getItem('rimrush-record'))||[0,0,true]}catch{}
 function savePrefs(){try{localStorage.setItem('rimrush-record',JSON.stringify([wins,losses,sound,cups,personalBest,lefty]))}catch{}}
 function athlete(t,i){
- const club=teams[t],name=club.names[i],ratings=specs[i].map((v,k)=>clamp(v+[0,2,-2,1][(t+i+k)%4],55,99))
+ const club=teams[t],name=club.names[i],ratings=specs[i].map((v,k)=>clamp(v+[0,2,-2,1][(t+i+k)%4]+[3,-4,1,5,-2,0,-5,4,2,-3][t%10],55,99))
  return {club,name,last:name.split(' ')[1],i,num:numbers[t][i],role:roles[i],pos:positions[i],skin:skins[(t*3+[3,0,1,2,4][i])%5],hair:(i+t*2)%5,ratings,shoot:ratings[0],finish:ratings[1],speed:ratings[2],def:ratings[3]}
 }
 function poly(a,fill,stroke,w=1){
@@ -459,9 +459,14 @@ function season(d){
 function newPlayer(name,teamID,pos,jersey,look,difficulty){
  return season({v:1,name:clean(name)||'Rookie',team:teamID,pos,num:jersey,look,level:difficulty,season:0,rings:0,bank:0,earned:0,ratings:[...baseStats[pos]],total:0,games:0,won:0,history:[],mission:0,locked:false})
 }
-function hero(d=career){
+const attrNames=['Three point','Midrange','Free throw','Driving dunk','Standing dunk','Layup','Ball handle','Pass accuracy','Speed','Strength','Block','Steal','Rebound','Perimeter defense','Stamina'];
+function buildCaps(d){let h=d.body[0]-78,w=d.body[1]-210,a=d.body[2]-82;return [96-h*1.6-a*.5,97-h*.7,99,92+h*.5+a*.6,84+h*2+a*.5,96,96-h*1.6,96-h*.5,96-h*1.7-w*.12,82+w*.25+h*.7,83+h*1.6+a,94-h*.4+a*.5,83+h*1.7+a*.8,95-h*.7+a*.5,99].map(v=>Math.round(clamp(v,60,99)))}
+function ensureBuild(d){if(!d.body)d.body=[72+d.pos*3,175+d.pos*15,76+d.pos*3];if(!d.xp)d.xp=[0,0,0,0];if(!d.attrs){let [s,f,v,b]=d.ratings;d.attrs=[s,s,s,f,f,f,v,v,v,f,b,b,b,b,80].map((x,i)=>Math.min(x,buildCaps(d)[i]))}return d}
+const badgeNames=['Deadeye','Posterizer','Ankle breaker','Lockdown'];
+function badgeTier(d,i){return [0,30,100,250,500,1000].filter(n=>d.xp[i]>=n).length-1}
+function hero(d=career){ensureBuild(d);
  const p=athlete(d.team,d.pos),[shoot,finish,speed,def]=d.ratings
- return {...p,name:d.name,last:d.name.split(' ').at(-1),num:d.num,hair:d.look,skin:skins[d.look],ratings:[...d.ratings],shoot,finish,speed,def,star:true}
+ return {...p,name:d.name,last:d.name.split(' ').at(-1),num:d.num,hair:d.look,skin:skins[d.look],ratings:[...d.ratings],shoot,finish,speed:d.attrs[8],def:d.attrs[13],star:true,attrs:d.attrs.slice(),body:d.body.slice(),badges:d.xp.map((_,i)=>badgeTier(d,i))}
 }
 function nextOpponent(d){
  return d.schedule[d.stage==='regular'?d.w+d.l:d.stage==='semi'?8:d.stage==='conference'?9:10]
@@ -524,25 +529,25 @@ function createCareer(){
  modal(`<div class="row"><div class="eyebrow">My career  /  Draft night</div><button class="tiny" id="cancelCreate">Back</button></div>
  <h2>Build your rookie</h2>
  <div class="flex"><label style="flex:2">Player name<input id="playerName" maxlength="16" placeholder="Your name" autocomplete="off"></label><label>Number<input type="number" min="0" max="99" id="jersey" value="23"></label></div>
- <label>Draft team<select id="draft">${options(nba)}</select></label>
+ <div class="flex"><label>Height (in)<input id="buildHeight" type="number" min="69" max="88" value="78"></label><label>Weight (lb)<input id="buildWeight" type="number" min="150" max="300" value="210"></label><label>Wingspan (in)<input id="buildSpan" type="number" min="70" max="98" value="82"></label></div><label>Draft team<select id="draft">${options(nba)}</select></label>
  <label>Play style<select id="role">${roles.map((r,i)=>'<option value="'+i+'">'+positions[i]+' · '+r+'</option>').join('')}</select></label>
  <div class="flex"><label>Look<select id="look">${positions.map((v,i)=>'<option value="'+i+'">Style '+(i+1)+'</option>').join('')}</select></label><label>Difficulty<select id="difficulty"><option>Rookie</option><option>Pro</option><option>Elite</option></select></label></div>
  <div class="flex"><canvas class="photo" id="rookie"></canvas><div id="buildRatings" class="grow"></div></div>
  <button class="primary" id="sign">Sign contract →</button>
  <p class="fine">Fictional players and game dollars. Career saves on this browser after each game and purchase.</p>`)
  $('draft').value=team>=4?team:4;$('role').value=starter;$('difficulty').selectedIndex=$('level').selectedIndex
- const build=()=>newPlayer($('playerName').value,+$('draft').value,+$('role').value,clamp(Math.floor(+$('jersey').value)||0,0,99),+$('look').value,$('difficulty').selectedIndex)
+ const build=()=>{let d=newPlayer($('playerName').value,+$('draft').value,+$('role').value,clamp(Math.floor(+$('jersey').value)||0,0,99),+$('look').value,$('difficulty').selectedIndex);let h=clamp(+$('buildHeight').value||78,69,88);d.body=[h,clamp(+$('buildWeight').value||210,150,300),clamp(+$('buildSpan').value||82,h-2,Math.min(98,h+10))];return ensureBuild(d)}
  function update(){
   const d=build();drawCard($('rookie'),hero(d))
   $('buildRatings').innerHTML=d.ratings.map((v,i)=>'<div class="row"><span class="sub">'+ratingNames[i]+'</span><b>'+v+'</b></div>').join('')
  }
- for(let id of ['look','role','draft'])$(id).onchange=update
+ for(let id of ['look','role','draft','buildHeight','buildWeight','buildSpan'])$(id).onchange=update
  update()
  $('cancelCreate').onclick=closeCareer
  $('sign').onclick=()=>{career=build();persist();careerHub()}
 }
 function careerHub(keepScroll=false){
- const d=career,done=finished(d),p=hero(),op=nextOpponent(d),avg=Math.round(d.ratings.reduce((a,b)=>a+b)/4)
+ const d=ensureBuild(career),done=finished(d),p=hero(),op=nextOpponent(d),avg=Math.round(d.ratings.reduce((a,b)=>a+b)/4)
  const old=$('modal').scrollTop
  phase='career';careerGame=false;$('play').hidden=true;$('screen').hidden=true
  const t=teams[d.team]
@@ -564,6 +569,9 @@ function careerHub(keepScroll=false){
  <div class="box training"><div class="row"><b>Training</b><span class="eyebrow">+3 per upgrade</span></div>
  ${d.ratings.map((v,i)=>'<div class="flex"><div class="grow"><div class="stat"><small>'+ratingNames[i]+'</small><b>'+v+'</b></div><div class="track"><i style="width:'+v+'%;background:var(--hi)"></i></div></div><button class="buy" id="buy'+i+'" '+(d.bank<price(d,i)?'disabled':'')+'>'+(v===99?'MAX':cash(price(d,i)))+'</button></div>').join('')}
  <p class="fine">Win +$125 · Your points +$20 each · Assist +$15 · Rebound, block or steal +$10 each. Ratings cap at 99.</p></div>
+ <details class="box"><summary>Detailed attributes &amp; badges</summary><p class="fine">${d.body[0]} in · ${d.body[1]} lb · ${d.body[2]} in wingspan</p>
+ ${d.attrs.map((v,i)=>'<div class="row"><span>'+attrNames[i]+' · '+v+'/'+buildCaps(d)[i]+'</span><button class="tiny" id="attr'+i+'" '+(v>=buildCaps(d)[i]||d.bank<100?'disabled':'')+'> $100 +2</button></div>').join('')}
+ ${badgeNames.map((n,i)=>'<div class="row"><b>'+n+'</b><span>'+['Locked','Bronze','Silver','Gold','Hall of Fame','Legend'][badgeTier(d,i)]+' · '+d.xp[i]+' XP</span></div>').join('')}</details>
  <details class="box"><summary>Game log &amp; season history</summary>
  <p class="fine">Career earnings ${cash(d.earned)} · ${d.games} games</p>
  ${d.results.map(r=>'<div class="row sub"><b>'+teams[r.op].abbr+' · '+(r.won?'W':'L')+'</b><span>'+r.forUs+'–'+r.against+' · '+r.pts+' PTS</span><b>+'+cash(r.pay)+'</b></div>').join('')}
@@ -572,6 +580,7 @@ function careerHub(keepScroll=false){
  <button class="ghost" id="restartCareer">Start a different career</button>
  </section>`)
  drawCard($('playerCard'),p)
+ d.attrs.forEach((v,i)=>$('attr'+i).onclick=()=>{if(d.bank>=100&&d.attrs[i]<buildCaps(d)[i]){d.bank-=100;d.attrs[i]=Math.min(buildCaps(d)[i],d.attrs[i]+2);persist();careerHub(true);$('attr'+i).closest('details').open=true}})
  $('homeMenu').onclick=closeCareer
  $('nextGame').onclick=()=>{if(done){season(d);persist();careerHub()}else if(decision(d))scene(d,decision(d));else startCareerGame()}
  if(!done){
@@ -590,7 +599,8 @@ function startCareerGame(){
 }
 function payout(){
  if(!careerGame||gameSettled)return
- const r=settle(career,players[starter],score[0],score[1])
+ const star=players[starter];ensureBuild(career);career.xp=career.xp.map((v,i)=>v+[star.fg*3,star.pts,star.ast*5, (star.stl+star.blk)*6+star.reb*2][i]);
+ const r=settle(career,star,score[0],score[1])
  gameSettled=true;persist()
  receipt='<div class="box"><div class="row"><b>Game earnings</b><b class="balance">+'+cash(r.pay)+'</b></div><p class="fine">Stats '+cash(r.production)+' · Win '+cash(r.won?125:0)+' · Challenge '+cash(r.mission?75:0)+' · Deal '+cash(r.sponsor)+' · Playoffs '+cash(r.bonus)+'</p><p>'+story(career)+'</p></div>'
 }
@@ -722,7 +732,7 @@ function dash(p){
  const [x,y]=p!==active?[direction(p.side),p.y>0?-.6:.6]:joystick()
  p.dx=x||(!y?direction(p.side):0);p.dy=y||(!x?(p.y>0?-.55:.55):0);p.dash=.24;p.dashCD=p.star&&career.camp===2?1.5:2.5;p.safe=.4
  const d=nearest(opps(p.side),p)
- if(d&&dist(d,p)<2.05&&rand()<clamp(.45+(p.speed-70)*.012, .25,.85)){d.stun=.55;if(p===active)announce('Ankle breaker!',.9)}
+ if(d&&dist(d,p)<2.05&&rand()<clamp(.45+((p.attrs?p.attrs[6]:p.speed)-70)*.012+(p.badges?.[2]||0)*.025, .25,.85)){d.stun=.55;if(p===active)announce('Ankle breaker!',.9)}
  beep(320,.16,.03,'triangle',85)
 }
 function jump(p){
@@ -732,7 +742,7 @@ function jump(p){
 function swipe(p){
  if(!handler||p.side===handler.side||p.steal>0||p.jump>0||p.stun>0)return
  let d=dist(p,handler);p.steal=1.15
- const odds=(p.side?[.14,.25,.36][level]:[.88,.71,.58][level])+(p.def-85)*.006
+ const odds=(p.badges?.[3]||0)*.015+(p.side?[.14,.25,.36][level]:[.88,.71,.58][level]) +((p.attrs?p.attrs[11]:p.def)-85)*.006
  if(d<1.83&&handler.safe<=0&&handler.wind<=0&&rand()<odds){
   handler.stun=.42;p.stl++;give(p);fx('take');announce(p.side?'Turnover!':'Steal • '+p.last)
  }else if(!p.side){p.stun=.1;announce(d>=1.83?'Get closer':'Reach missed',.63)}
@@ -762,14 +772,14 @@ function pass(p,to){
 function shotValue(p){return dist(p,rim(p.side))>=6.75||Math.abs(p.y)>=6.6?3:2}
 function release(p,quality){
  if(handler!==p||dead)return
- const hoop=rim(p.side),d=dist(p,hoop),close=d<2.15,dunk=close&&d<1.8&&p.finish>=85
+ const hoop=rim(p.side),d=dist(p,hoop),close=d<2.15,dunk=close&&d<1.8&&(p.attrs?p.attrs[hyp(p.vx,p.vy)>2?3:4]:p.finish)>=85
  
  const manual=p===active&&p.side===0
  const fade=!rush&&manual&&joystick()[0]<-.45&&d>2.2&&d<7.2
  const contest=pressure(p,fade)
  const points=shotValue(p)
- const skill=(d<3.8?p.finish:p.shoot)/100
- let chance=skill*.85+.08-Math.max(0,d-4)*.047-Math.max(0,d-8)*.11-contest*.34
+ const skill=(p.attrs?(d<2.15?p.attrs[3]:d<3.8?p.attrs[5]:points===3?p.attrs[0]:p.attrs[1]):d<3.8?p.finish:p.shoot)/100
+ let chance=(p.badges?(d<3.8?p.badges[1]:p.badges[0])*.012:0)+skill*.85+.08-Math.max(0,d-4)*.047-Math.max(0,d-8)*.11-contest*.34
  if(manual)chance+=(quality-.60)*.66+[.09,.015,-.04][level]-Math.max(0,d-9)*.033
  else if(!p.side)chance-=.055
  else chance+=[-.19,-.07,.05][level]
@@ -834,7 +844,7 @@ function doAction(i){
  }else if(i===2)swipe(active)
 }
 function move(p,dx,dy,dt,factor=1){
- const scale=(4.45+(p.speed-70)*.091)*factor
+ const scale=(4.45+(p.speed-70)*.091)*factor*(.65+.35*(p.energy??1));p.energy=clamp((p.energy??1)+dt*(hyp(dx,dy)>.85?-.035*(100-(p.attrs?.[14]||80))/20:.045),.15,1)
  if(p.dash>0){dx=p.dx*1.65;dy=p.dy*1.65}
  if(p.stun>0||p.wind>0){dx=dy=0}
  if(p.fade>0){dx=-.39;dy=0}
@@ -1144,7 +1154,7 @@ function kit(p){
 }
 function playerArt(p){
  const [jersey,dark,trim,ink]=kit(p),[skin,shade,light]=p.skin
- let k=scale*(.96+p.i*.026)*(portrait?1.16:1.04),x=sx(p.x),y=sy(p.y,p.height),face=p.face
+ let k=scale*(p.body?p.body[0]/78:.96+p.i*.026)*(portrait?1.16:1.04),x=sx(p.x),y=sy(p.y,p.height),face=p.face
  const moving=Math.min(1,hyp(p.vx,p.vy)/4),run=sin(p.stride)*moving
  const shoot=p===handler&&(charging||p.wind),released=flight?.type==='shot'&&flight.p===p&&flight.t<.48,raised=shoot||released||p.jump>.24,def=p.side!==attack
  c.save();c.translate(x,y);c.scale(k,k)
@@ -1303,7 +1313,7 @@ function hud(){
  if(practice)labels=[['Shoot','shoot'],['Reset','switch'],['Cross','move']]
  const mode=rush?(clock>59?'1:00':'0:'+String(Math.ceil(clock)).padStart(2,'0')):practice?'Practice':goal?'To '+goal:overtime?'OT':Math.floor(clock/60)+':'+String(Math.floor(clock%60)).padStart(2,'0')
  const timer=rush?'3PT RUSH':practice?'Free gym':(fullGame&&!overtime?'Q'+quarter+' · ':'')+Math.ceil(Math.max(0,shotClock))+' SEC'
- const stat=active.pos+' · '+active.last+'  '+active.pts+' PTS'
+ const stat=active.pos+' · '+active.last+'  '+active.pts+' PTS · '+Math.round((active.energy??1)*100)+'% STM'
  let hint=elapsed<tipUntil?'Attack right →  Hold shoot • Release in green':handler?.wind?'Jump now to contest!':loose?'Chase the rebound':attack===1?'Defend the left hoop ←':active.dashCD>0?'Cross ready in '+active.dashCD.toFixed(1)+'s':shotValue(active)+' PT range  •  Attack →'
  if(practice&&elapsed>tipUntil)hint=shotValue(active)+' PT range  •  Release in green'
  if(cup&&elapsed<3)hint='City Cup  •  Round '+(round+1)+' of 3  •  First to 11'

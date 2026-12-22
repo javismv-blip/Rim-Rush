@@ -1,3 +1,5 @@
+// Canvas rendering is checked in a browser. Keep the simulation headless.
+drawCard=()=>{}
 const step=(s)=>{for(let j=0;j<Math.round(s*90)&&phase==='live';j++)tick(1/90)}
 sound=false
 begin()
@@ -56,3 +58,85 @@ for(let k=0;k<100&&phase==='live';k++){
 }
 assert.equal(phase,'over');assert(score[0]>0);assert.equal(score[0],personalBest);assert.equal(wins,oldWins);assert.equal(losses,oldLosses)
 console.log('Cup progression, championship, shooting spots and high score verified')
+assert.equal(teams.length,34)
+assert.equal(new Set(nba.map(t=>t.abbr)).size,30)
+for(const t of nba){
+ for(let i=0;i<5;i++){
+  const a=athlete(t.id,i)
+  assert(!a.name.includes('undefined'));assert(Number.isInteger(a.num))
+  assert(a.ratings.every(n=>n>=55&&n<=99))
+ }
+ const d=newPlayer('Test Guard',t.id,0,11,1,1)
+ assert.equal(new Set(d.schedule).size,11)
+ assert(!d.schedule.includes(t.id))
+ assert.equal(d.schedule[10]<19,t.id>=19)
+}
+const fixture=()=>newPlayer('Test Player',4,3,23,2,1)
+const sample={pts:6,ast:2,stl:1,blk:0,reb:1}
+function result(d,win){return settle(d,sample,win?11:5,win?5:11)}
+function record(w){
+ const d=fixture()
+ for(let i=0;i<8;i++)result(d,i<w)
+ return d
+}
+for(let w=0;w<=8;w++){
+ const d=record(w)
+ assert.equal(d.stage,w>=5?'semi':'out')
+ assert.equal(d.w,w)
+ assert.equal(d.l,8-w)
+}
+const champion=record(5)
+assert.equal(decision(champion),'camp')
+for(const won of [true,true,true,false,true])result(champion,won)
+assert.equal(champion.rings,1);assert.equal(champion.stage,'champion')
+const beforePayout=champion.bank
+result(champion,true);assert.equal(beforePayout,champion.bank)
+season(champion);assert.equal(champion.bank,beforePayout);assert.equal(champion.season,2);assert.equal(champion.rings,1);assert.equal(champion.w,0)
+for(const wins of [[],[true],[true,true,false],[true,true,false,true]]){
+ const d=record(6);wins.forEach(win=>result(d,win));result(d,false);assert.equal(d.stage,'out');assert.equal(d.rings,0)
+}
+const d=fixture()
+assert.equal(train(d,0),false);assert.equal(d.bank,0)
+assert.equal(result(d,false).pay,245)
+assert.equal(result(d,true).pay,370)
+result(d,false);assert.equal(decision(d),'deal')
+d.deal=2;assert.equal(result(d,true).pay,415)
+let old=d.ratings[0],money=d.bank
+assert(train(d,0));assert.equal(d.ratings[0],old+3);assert.equal(d.bank,money-100)
+d.bank=50000
+for(let i=0;i<4;i++){while(train(d,i)){}assert.equal(d.ratings[i],99);assert(!train(d,i))}
+const memory=new Map()
+global.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)}
+career=d;persist();assert.deepEqual(readSave(),d)
+career=fixture();career.locked=true
+startCareerGame()
+assert.equal(active,players[3]);assert(active.star)
+const original=active
+const target=players[1]
+target.x=active.x+1.7;target.y=0
+pass(active,target);updateBall(1);hud()
+assert(offBall());assert.equal($('mainBtn').dataset.name,'Call');assert.equal($('skillBtn').dataset.name,'Cut')
+assert.equal(active,original);doAction(0);updateBall(1);assert.equal(handler,original)
+score=[10,1];release(active,1);flight.made=true;updateBall(2)
+assert.equal(phase,'over');assert.equal(career.games,1);assert.equal(career.w,1)
+const amount=career.bank;payout();assert.equal(career.bank,amount);assert.equal(readSave().games,1)
+careerGame=false
+console.log('Verified team rosters, schedule, all qualifying records, eliminations, Finals, earnings, save/load, upgrade caps, player lock, and duplicate payouts')
+career=fixture()
+for(let i=0;i<3;i++)result(career,true)
+scene(career,'deal')
+const cashBefore=career.bank
+$('opt0').onclick();$('opt0').onclick()
+assert.equal(career.bank,cashBefore+180)
+for(let i=0;i<5;i++)result(career,true)
+scene(career,'camp');$('opt1').onclick()
+assert.equal(career.camp,2)
+startCareerGame();dash(active);assert.equal(active.dashCD,1.5)
+careerGame=false
+for(const side of [0,1]){
+ const p=createPlayer(side,0)
+ move(p,1,0,.04);const first=p.vx
+ move(p,-1,0,.04);assert(first>0&&p.vx<0)
+ move(p,0,0,.13);assert(Math.abs(p.vx)<.15)
+}
+console.log('Verified story payouts, training camp perk, reversal and braking')

@@ -1,20 +1,35 @@
-# Rim Rush | Mobile 5v5 Basketball Game
+# Rim Rush | Career Edition
 
-Choose from four fictional teams and 20 players. Control one player at a time, pass to take over the receiver and switch defenders when the other team has the ball.
+A mobile 5-on-5 basketball game with 30 NBA franchise names, four original clubs, fictional players and original artwork. This unofficial game has no NBA affiliation.
 
 ## Play
 
-[Download the game](https://github.com/javismv-blip/Rim-Rush/archive/refs/heads/main.zip), extract the ZIP and open `index.html` in a modern browser. No dependencies or remote assets. Records, sound and control preferences use local storage. Play in landscape to see more of the court.
+Download the [project ZIP](https://github.com/javismv-blip/Rim-Rush/archive/refs/heads/main.zip), extract it and open index.html in a modern browser. All artwork, sound and gameplay run locally with no dependencies. Landscape shows more of the court. Use the same browser and origin to keep your save.
+
+## Career
+
+Choose **My career**, draft your player, and sign the in-game contract. You can control the whole team or lock onto your rookie. Move off the ball and tap **Call** for a pass or **Cut** to get open.
+
+- Win five of eight regular-season games to qualify. Win your conference semifinal and final, then win two games in the best-of-three Finals.
+- After three games, choose a sponsorship. Before the playoffs, choose a training camp perk.
+- Wins pay $125. Your player earns $20 per point, $15 per assist and $10 per rebound, steal or block. Coach challenges pay $75. Postseason milestones earn extra rewards. All money is fictional.
+- Spend earnings on shooting, finishing, speed and defense, up to 99. Your balance, upgrades, rings and season history carry over.
+- The browser saves completed games and purchases locally. Leaving a match forfeits its progress. Clearing browser data erases the save.
 
 ## Controls
-- Move with the joystick or WASD / arrow keys. Push to the edge for full speed.
-- Shoot or block with the large button or Space. Hold and release in green for a timed shot, or tap for a quick attempt. Move left on a midrange shot for a fadeaway.
-- E passes or switches. Aim with the stick or tap a teammate.
-- Q crosses over or steals. Release the joystick to get defensive positioning help.
-- Pause or Esc opens stats, last-basket replay, mirrored controls and audio settings.
 
-## Formats
-Race to 11 or 21, a three-minute game with sudden death, solo practice, City Cup against all three opponents, and a one-minute five-spot shooting challenge.
+Move with the joystick or WASD / arrows. Hold Shoot and release in green. The window changes with defense, distance, ratings and difficulty. Pull left at midrange to fade away. Tap for a quick shot.
+
+| Action | Offense | Defense |
+| --- | --- | --- |
+| Space | Shoot | Block |
+| E | Pass toward the stick | Switch |
+| Q | Crossover | Steal |
+
+Tap a teammate to pass or switch in whole-team mode. Pause or Esc opens stats, replay, hand preference and sound controls.
+
+Quick games include races to 11 and 21, a timed game, practice, City Cup and 3PT Rush.
 
 ## Verification
-Run `node test.cjs` in this directory with Node 20 or later. It runs 36 simulated games across three difficulty levels and checks individual mechanics against the actual inline game logic. The harness stubs UI and audio. Verify rendering and pointer interactions separately in a browser.
+
+Run `node test.cjs` in this directory with Node 20 or later. Tests use the game logic from the HTML, including 36 deterministic match simulations, qualification and elimination scenarios, saves, payouts, upgrades and control changes. Rendering and touch interactions require browser checks.

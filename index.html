@@ -232,7 +232,7 @@ summary{font-weight:bold;cursor:pointer}details[open]>*{margin:9px 0}
 <div id="clubs"></div>
 <div class="row" id="choose"><div class="eyebrow">Choose your starter</div><div class="meta" id="arena"></div></div>
 <div id="roster"></div><div id="profile"></div>
-<div class="settings"><label>Rival<span><select id="rival"></select></span></label><label>Difficulty<span><select id="level"><option>Rookie</option><option selected>Pro</option><option>Elite</option></select></span></label><label>Format<span><select id="mode"><option>First to 11</option><option>First to 21</option><option>3 minutes</option><option>Practice</option><option>City Cup</option><option>3PT Rush</option></select></span></label><button class="primary" id="start">Play now <svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 3l9 9-9 9h6l9-9-9-9Z"/></svg></button></div>
+<div class="settings"><label>Rival<span><select id="rival"></select></span></label><label>Difficulty<span><select id="level"><option>Rookie</option><option selected>Pro</option><option>Elite</option></select></span></label><label>Format<span><select id="mode"><option>First to 11</option><option>First to 21</option><option>4 × 3 min quarters</option><option>Practice</option><option>City Cup</option><option>3PT Rush</option></select></span></label><button class="primary" id="start">Play now <svg viewBox="0 0 24 24"><path fill="currentColor" d="M5 3l9 9-9 9h6l9-9-9-9Z"/></svg></button></div>
 <div class="sub" id="formatText"></div>
 </div></div>
 <section id="play" hidden><div id="hud"><div class="score" id="home"></div><div id="clock"></div><div class="score" id="away"></div></div><button class="ghost" id="pause" aria-label="Pause">Ⅱ</button><button class="ghost" id="expand" aria-label="Full screen">⛶</button>
@@ -556,7 +556,7 @@ function careerHub(keepScroll=false){
  <div class="steps">${d.schedule.slice(0,8).map((id,i)=>'<span class="'+(d.results[i]?.won?'win':d.results[i]?'loss':i===d.results.length?'next':'')+'">'+(d.results[i]?(d.results[i].won?'W':'L'):teams[id].abbr)+'</span>').join('')}</div>
  <p>${story(d)}</p>
  ${d.deal?'<span class="fine">'+(d.deal===1?'Shoe deal · $180 paid':'Shoe deal · +$45 per win')+(d.camp===1?' · Film room':d.camp===2?' · Speed camp':'')+'</span>':''}
- ${done?'':'<div class="row fine"><b>First to 11</b><span>5 wins to qualify · '+(d.stage==='regular'?d.w+'/5':'Qualified')+'</span></div>'}
+ ${done?'':'<div class="row fine"><b>4 × 3 min quarters</b><span>5 wins to qualify · '+(d.stage==='regular'?d.w+'/5':'Qualified')+'</span></div>'}
  <button class="primary" id="nextGame">${done?'Start season '+(d.season+1):decision(d)?'Story choice →':'Play game →'}</button></div>
  ${done?'':`<div class="box mission"><div class="row"><b>Coach’s challenge</b><span class="eyebrow">+$75</span></div><select id="goalSelect">${missions.map((m,i)=>'<option value="'+i+'">'+m[1]+'</option>').join('')}</select>
  <div class="row"><span class="sub">Controls</span><button id="switchLock" class="tiny">${d.locked?'My player only':'Whole team'} ⇄</button></div>
@@ -666,8 +666,10 @@ function createPlayer(s,i){
  if(careerGame&&!s&&i!==starter&&profile.num===career.num)profile.num=numbers[team][starter]
  return {...profile,side:s,x:0,y:0,vx:0,vy:0,face:direction(s),stride:rand()*6,jump:0,height:0,dash:0,dashCD:0,steal:0,stun:0,safe:0,wind:0,aim:0,pts:0,ast:0,reb:0,stl:0,blk:0,fg:0,fga:0,streak:0,fade:0}
 }
+let quarter=1,quarterLength=180,fullGame=false,timeouts=[3,3],meterStyle=0;
 function begin(next=false){
- const mode=careerGame?0:$('mode').selectedIndex
+ const mode=careerGame?2:$('mode').selectedIndex
+ quarter=1;fullGame=mode===2;quarterLength=180;timeouts=[3,3]
  cup=mode===4;rush=mode===5;spot=0
  if(cup){
   if(next!==true){round=0;bracket=[rival,...teams.map(t=>t.id).filter(i=>i!==team&&i!==rival)]}
@@ -676,7 +678,7 @@ function begin(next=false){
  audio();clearInput();historyFrames=[];highlights=[];nextCapture=0;phase='live';$('modal').hidden=true;$('screen').hidden=true;$('play').hidden=false
  level=careerGame?career.level:$('level').selectedIndex;goal=[11,21,0,0,11,0][mode];practice=mode===3||rush
  players=[];for(let s=0;s<(practice?1:2);s++)for(let i=0;i<(practice?1:5);i++)players.push(createPlayer(s,practice?starter:i))
- score=[0,0];clock=rush?60:180;elapsed=0;dead=0;overtime=false;particles=[];shakes=0;lastHud='';until=0;tipUntil=6
+ score=[0,0];clock=rush?60:quarterLength;elapsed=0;dead=0;overtime=false;particles=[];shakes=0;lastHud='';until=0;tipUntil=6
  arenaCache=null;reset(0,true);cam=practice?7:1;hud();beep(520,.24,.07,'triangle',760)
 }
 function reset(side,opening=false){
@@ -720,7 +722,7 @@ function dash(p){
  const [x,y]=p!==active?[direction(p.side),p.y>0?-.6:.6]:joystick()
  p.dx=x||(!y?direction(p.side):0);p.dy=y||(!x?(p.y>0?-.55:.55):0);p.dash=.24;p.dashCD=p.star&&career.camp===2?1.5:2.5;p.safe=.4
  const d=nearest(opps(p.side),p)
- if(d&&dist(d,p)<2.05&&rand()<.65)d.stun=.32
+ if(d&&dist(d,p)<2.05&&rand()<clamp(.45+(p.speed-70)*.012, .25,.85)){d.stun=.55;if(p===active)announce('Ankle breaker!',.9)}
  beep(320,.16,.03,'triangle',85)
 }
 function jump(p){
@@ -784,7 +786,7 @@ function release(p,quality){
  if(manual){
   const timing=green?'Perfect':press<.17?'Quick':quality>.68?'Good':press<.64?'Early':'Late'
   const coverage=contest>.68?'Smothered':contest>.28?'Guarded':'Open'
-  announce((dunk?'Dunk':close?'Layup':fade?'Fadeaway':d>9?'Deep shot':points===3?'Three':'Jumper')+' · '+timing+' · '+coverage,.86)
+  announce((dunk?(contest>.35?'Contact dunk':p.vx*p.face>2?'Driving slam':'Standing dunk'):close?'Layup':fade?'Fadeaway':d>9?'Deep shot':points===3?'Three':'Jumper')+' · '+timing+' · '+coverage,.86)
   if(green)beep(1100,.14,.036,'sine',1550)
  }
  fx('jump')
@@ -969,6 +971,11 @@ function tick(dt){
  if(!practice&&!goal&&!overtime){
   clock=Math.max(0,clock-dt)
   if(!clock&&flight?.type!=='shot'){
+   if(fullGame&&quarter<4){
+    quarter++;clock=quarterLength;reset((quarter-1)%2,true);clearInput();phase='paused';
+    modal('<div class="eyebrow">End of quarter '+(quarter-1)+'</div><h2>'+(quarter===3?'Halftime':'Quarter break')+'</h2><p>'+teams[team].abbr+' '+score[0]+' — '+score[1]+' '+teams[rival].abbr+'</p>'+stats(0)+'<button class="primary" id="continueQuarter">Start Q'+quarter+'</button>');
+    $('continueQuarter').onclick=resume;return
+   }
    if(score[0]!==score[1]){finishGame();return}
    overtime=true;announce('Overtime • Next basket wins',2)
   }
@@ -1214,6 +1221,8 @@ function labels(){
  if(charging&&phase!=='replay'){
   let x=clamp(sx(active.x),57,W-57),y=sy(active.y)-scale*2.65-22
   if(y<56)y=sy(active.y)+scale*1.1+14
+  if(meterStyle===1){c.save();c.translate(x,y);c.rotate(-PI/2);c.lineWidth=7;c.strokeStyle='#566276';c.beginPath();c.arc(0,0,24,0,TAU);c.stroke();c.strokeStyle='#80ff34';c.beginPath();c.arc(0,0,24,TAU*(.64-timingWindow(active)),TAU*(.64+timingWindow(active)));c.stroke();c.strokeStyle='#ffe995';c.beginPath();c.arc(0,0,17,0,TAU*Math.min(1,press));c.stroke();c.restore();return}
+  if(meterStyle===2){c.save();c.translate(x,y);c.rotate(-PI/2);c.translate(-x,-y)}
   box(x-54,y-3,108,20,'#080e17');box(x-50,y,100,13,'#566276')
   box(x-50,y,Math.min(100,press*100),13,'#ffe995')
   const half=timingWindow(active)*100
@@ -1221,6 +1230,7 @@ function labels(){
   const pos=x-50+Math.min(100,press*100)
   box(pos-3,y-2,6,17,'#111');box(pos-1.5,y-3,3,19,'white')
   if(Math.abs(press-.64)<=half/100){box(x-35,y-21,70,16,'#c4ff40');text('RELEASE',x,y-13,11,'#102016')}
+  if(meterStyle===2)c.restore()
  }
 }
 function radar(){
@@ -1292,7 +1302,7 @@ function hud(){
  if(locked()&&!off)labels=offBall()?[['Call','pass'],['Jump','block'],['Cut','move']]:[[main,'block'],[handler?'Guard':'Jump','switch'],['Steal','steal']]
  if(practice)labels=[['Shoot','shoot'],['Reset','switch'],['Cross','move']]
  const mode=rush?(clock>59?'1:00':'0:'+String(Math.ceil(clock)).padStart(2,'0')):practice?'Practice':goal?'To '+goal:overtime?'OT':Math.floor(clock/60)+':'+String(Math.floor(clock%60)).padStart(2,'0')
- const timer=rush?'3PT RUSH':practice?'Free gym':Math.ceil(Math.max(0,shotClock))+' SEC'
+ const timer=rush?'3PT RUSH':practice?'Free gym':(fullGame&&!overtime?'Q'+quarter+' · ':'')+Math.ceil(Math.max(0,shotClock))+' SEC'
  const stat=active.pos+' · '+active.last+'  '+active.pts+' PTS'
  let hint=elapsed<tipUntil?'Attack right →  Hold shoot • Release in green':handler?.wind?'Jump now to contest!':loose?'Chase the rebound':attack===1?'Defend the left hoop ←':active.dashCD>0?'Cross ready in '+active.dashCD.toFixed(1)+'s':shotValue(active)+' PT range  •  Attack →'
  if(practice&&elapsed>tipUntil)hint=shotValue(active)+' PT range  •  Release in green'
@@ -1352,7 +1362,13 @@ function panel(over=false,tab=0){
  }
  if($('watch'))$('watch').onclick=watchReplay
  if(!practice){$('us').onclick=()=>panel(over,0);$('them').onclick=()=>panel(over,1)}
- if(!over){$('handed').onclick=()=>{lefty=!lefty;document.body.classList.toggle('lefty',lefty);savePrefs();panel(false,tab)};$('help').onclick=guide;$('toggleSound').onclick=()=>{toggleSound();panel(false,tab)}}
+ if(!over){
+ const controls=document.createElement('div');controls.className='flex';
+ controls.innerHTML='<button id="teamTimeout" '+(!fullGame||timeouts[0]===0?'disabled':'')+'>Timeout ('+timeouts[0]+')</button><button id="meterToggle">Meter: '+['Bar','Arc','Vertical'][meterStyle]+'</button>';
+ $('resume').before(controls);
+ $('teamTimeout').onclick=()=>{if(timeouts[0]>0&&fullGame){timeouts[0]--;announce('Team timeout',2);panel(false,tab)}};
+ $('meterToggle').onclick=()=>{meterStyle=(meterStyle+1)%3;panel(false,tab)};
+ $('handed').onclick=()=>{lefty=!lefty;document.body.classList.toggle('lefty',lefty);savePrefs();panel(false,tab)};$('help').onclick=guide;$('toggleSound').onclick=()=>{toggleSound();panel(false,tab)}}
  $('resume').onclick=careerGame&&over?()=>careerHub():over?()=>{if(advance){round++;begin(true)}else{if(cup)rival=bracket[0];begin()}}:resume
  $('quit').onclick=menu
 }

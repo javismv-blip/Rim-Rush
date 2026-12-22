@@ -1342,7 +1342,7 @@ function render(dt){
  c.restore()
 }
 function clearInput(){
- stickX=stickY=0;keys={};down={};charging=false;stickID=null
+ stickX=stickY=0;keys={};down={};charging=false;stickID=null;restoreStick();$('stick').style.transformOrigin=''
  $('knob').style.transform='none'
  for(const b of document.querySelectorAll('#buttons button'))b.classList.remove('down')
 }
@@ -1444,21 +1444,28 @@ $('expand').onclick=async()=>{
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
  catch{announce('Rotate your phone for a wider view',2)}
 }
+let touchOrigin=null;
+function restoreStick(){touchOrigin=null;const el=$('stick');el.style.left='';el.style.right='';el.style.top='';el.style.bottom='';el.style.transform='';$('knob').style.transform='none'}
 function setStick(e){
- const rect=$('stick').getBoundingClientRect(),r=rect.width*.35,x=(e.clientX-rect.left-rect.width/2)/r,y=(e.clientY-rect.top-rect.height/2)/r,n=Math.max(1,hyp(x,y))
- const raw=hyp(x,y),amount=clamp((raw-.045)/.91,0,1)
- const response=clamp(Math.pow(amount,100/controlPrefs.sensitivity),0,1)
- stickX=x/Math.max(.001,raw)*response;stickY=y/Math.max(.001,raw)*response
- $('knob').style.transform='translate('+stickX*r+'px,'+stickY*r+'px)'
+ if(!touchOrigin)return;
+ const r=$('stick').getBoundingClientRect().width*.35,x=(e.clientX-touchOrigin.x)/r,y=(e.clientY-touchOrigin.y)/r;
+ const raw=hyp(x,y),amount=clamp((raw-.045)/.91,0,1),response=clamp(Math.pow(amount,100/controlPrefs.sensitivity),0,1);
+ stickX=x/Math.max(.001,raw)*response;stickY=y/Math.max(.001,raw)*response;
+ const localR=$('stick').offsetWidth*.35;
+ $('knob').style.transform='translate('+stickX*localR+'px,'+stickY*localR+'px)'
 }
-$('stick').onpointerdown=e=>{
- if(stickID!==null)return
- e.preventDefault();stickID=e.pointerId;$('stick').setPointerCapture(stickID);setStick(e)
+function beginFloating(e){
+ if(phase!=='live'||rush||stickID!==null||e.button!==0)return;
+ e.preventDefault();stickID=e.pointerId;touchOrigin={x:e.clientX,y:e.clientY};
+ const el=$('stick'),parent=el.offsetParent.getBoundingClientRect();
+ el.style.left=(e.clientX-parent.left-el.offsetWidth/2)+'px';el.style.right='auto';el.style.top=(e.clientY-parent.top-el.offsetHeight/2)+'px';el.style.bottom='auto';el.style.transform='';el.style.transformOrigin='center';
+ stickX=stickY=0;el.setPointerCapture(e.pointerId);
 }
-$('stick').onpointermove=e=>{if(stickID===e.pointerId)setStick(e)}
+$('stick').onpointerdown=beginFloating;
+$('stick').onpointermove=e=>{if(stickID===e.pointerId)setStick(e)};
 $('stick').onlostpointercapture=$('stick').onpointercancel=$('stick').onpointerup=e=>{
- if(stickID!==e.pointerId)return
- stickID=null;stickX=stickY=0;$('knob').style.transform='none'
+ if(stickID!==e.pointerId)return;
+ stickID=null;stickX=stickY=0;restoreStick();$('stick').style.transformOrigin='';
 }
 function action(i){
  if(rush&&i!==0)return
@@ -1477,7 +1484,9 @@ function action(i){
  }
 })
 canvas.onpointerdown=e=>{
- if(phase!=='live'||dead||practice)return
+ if(phase!=='live')return;
+ if(!rush&&(lefty?e.clientX>=window.innerWidth/2:e.clientX<window.innerWidth/2)){beginFloating(e);return}
+ if(dead||practice)return;
  const point={x:(e.clientX-W/2)/scale+cam,y:(e.clientY-cy+scale*.96)/scale/tilt}
  const target=nearest(mates(0),point)
  if(!target||target===active||dist(point,target)>1.85)return

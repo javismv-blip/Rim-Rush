@@ -567,6 +567,7 @@ function careerHub(keepScroll=false){
  ${done?'':`<div class="box mission"><div class="row"><b>Coach’s challenge</b><span class="eyebrow">+$75</span></div><select id="goalSelect">${missions.map((m,i)=>'<option value="'+i+'">'+m[1]+'</option>').join('')}</select>
  <div class="row"><span class="sub">Controls</span><button id="switchLock" class="tiny">${d.locked?'My player only':'Whole team'} ⇄</button></div>
  <p class="fine">${d.locked?'Stay on your player. Press Call to ask a teammate for the ball.':'Follow the ball on passes. Only your rookie earns individual stat bonuses.'}</p></div>`}
+ ${!done&&d.stage==='regular'&&d.w+d.l>=3&&d.tradeSeason!==d.season?'<button id="tradeRequest">Request midseason trade</button>':''}
  <div class="box training"><div class="row"><b>Training</b><span class="eyebrow">+3 per upgrade</span></div>
  ${d.ratings.map((v,i)=>'<div class="flex"><div class="grow"><div class="stat"><small>'+ratingNames[i]+'</small><b>'+v+'</b></div><div class="track"><i style="width:'+v+'%;background:var(--hi)"></i></div></div><button class="buy" id="buy'+i+'" '+(d.bank<price(d,i)?'disabled':'')+'>'+(v===99?'MAX':cash(price(d,i)))+'</button></div>').join('')}
  <p class="fine">Win +$125 · Your points +$20 each · Assist +$15 · Rebound, block or steal +$10 each. Ratings cap at 99.</p></div>
@@ -585,6 +586,7 @@ function careerHub(keepScroll=false){
  $('signature').value=d.signature||'power';$('signature').onchange=e=>{d.signature=e.target.value;persist()};
  d.attrs.forEach((v,i)=>$('attr'+i).onclick=()=>{if(d.bank>=100&&d.attrs[i]<buildCaps(d)[i]){d.bank-=100;d.attrs[i]=Math.min(buildCaps(d)[i],d.attrs[i]+2);persist();careerHub(true);$('attr'+i).closest('details').open=true}})
  $('homeMenu').onclick=closeCareer
+ if($('tradeRequest'))$('tradeRequest').onclick=()=>tradeRequest(d)
  $('nextGame').onclick=()=>{if(done){offseason(d)}else if(decision(d))scene(d,decision(d));else startCareerGame()}
  if(!done){
   $('goalSelect').value=d.mission
@@ -594,6 +596,10 @@ function careerHub(keepScroll=false){
  d.ratings.forEach((v,i)=>$('buy'+i).onclick=()=>{if(train(d,i)){persist();careerHub(true);beep(880)}})
  $('restartCareer').onclick=()=>{if(confirm('Create a new player? Signing a new contract replaces this career, including earnings and titles.'))createCareer()}
  if(keepScroll)$('modal').scrollTop=old
+}
+function tradeRequest(d){
+ const old=d.team;modal('<h2>Request a midseason trade</h2><p>Your record and player progress stay intact. One trade per season.</p><select id="tradeTeam">'+options(nba.filter(t=>t.id!==old))+'</select><button class="primary" id="tradeAccept">Accept trade</button><button id="tradeCancel">Cancel</button>');
+ $('tradeCancel').onclick=()=>careerHub();$('tradeAccept').onclick=()=>{const target=+$('tradeTeam').value;d.team=target;d.tradeSeason=d.season;d.schedule=d.schedule.map((id,i)=>i>=d.results.length&&id===target?old:id);persist();careerHub()}
 }
 function offseason(d){
  modal('<h2>Free agency</h2><p>Choose your next team and sign a one-season contract. Your player, badges and earnings carry over.</p><select id="offerTeam">'+options(nba)+'</select><p id="offerSalary"></p><button class="primary" id="acceptOffer">Sign contract</button><button id="returnHub">Back</button>');
@@ -685,7 +691,7 @@ function createPlayer(s,i){
  if(careerGame&&!s&&i!==starter&&profile.num===career.num)profile.num=numbers[team][starter]
  return {...profile,side:s,x:0,y:0,vx:0,vy:0,face:direction(s),stride:rand()*6,jump:0,height:0,dash:0,dashCD:0,steal:0,stun:0,safe:0,wind:0,aim:0,pts:0,ast:0,reb:0,stl:0,blk:0,fg:0,fga:0,streak:0,fade:0}
 }
-let quarter=1,quarterLength=180,fullGame=false,timeouts=[3,3],meterStyle=0;
+let bench=[],subbed=[],quarter=1,quarterLength=180,fullGame=false,timeouts=[3,3],meterStyle=0;
 function begin(next=false){
  const mode=careerGame?2:$('mode').selectedIndex
  quarter=1;fullGame=mode===2;quarterLength=180;timeouts=[3,3]
@@ -697,6 +703,7 @@ function begin(next=false){
  audio();clearInput();historyFrames=[];highlights=[];nextCapture=0;phase='live';$('modal').hidden=true;$('screen').hidden=true;$('play').hidden=false
  level=careerGame?career.level:$('level').selectedIndex;goal=[11,21,0,0,11,0][mode];practice=mode===3||rush
  players=[];for(let s=0;s<(practice?1:2);s++)for(let i=0;i<(practice?1:5);i++)players.push(createPlayer(s,practice?starter:i))
+ bench=practice?[]:Array.from({length:5},(_,i)=>({...createPlayer(0,i),name:'Reserve '+positions[i],last:'Reserve '+positions[i],star:false,attrs:null,badges:null,body:null,num:60+i,shoot:72,finish:74,speed:76,def:73,energy:1}));subbed=[];
  score=[0,0];clock=rush?60:quarterLength;elapsed=0;dead=0;overtime=false;particles=[];shakes=0;lastHud='';until=0;tipUntil=6
  arenaCache=null;reset(0,true);cam=practice?7:1;hud();beep(520,.24,.07,'triangle',760)
 }
@@ -748,6 +755,13 @@ function jump(p){
  if(p.jump>0||p.stun>0)return
  p.jump=.72;if(!p.side)fx('jump')
 }
+function freeThrows(shooter,defender,count){
+ defender.fouls=(defender.fouls||0)+1;clearInput();phase='paused';let made=0,attempt=0,started=0;
+ const finish=()=>{phase='live';$('modal').hidden=true;reset(1-shooter.side);announce('Free throws: '+made+'/'+count,1);if(goal&&score[shooter.side]>=goal||overtime&&score[0]!==score[1])finishGame()};
+ const take=q=>{const rating=shooter.attrs?.[2]||shooter.shoot;const good=rand()<clamp(rating/100*.7+q*.3,.05,.99);attempt++;shooter.fta=(shooter.fta||0)+1;if(good){made++;shooter.ft=(shooter.ft||0)+1;shooter.pts++;score[shooter.side]++}if(attempt===count)finish();else show(good?'Made!':'Missed')};
+ const show=msg=>{modal('<h2>Shooting foul</h2><p>'+shooter.name+' · Free throw '+(attempt+1)+' / '+count+' · '+msg+'</p><p>Hold the button and release near 0.64 seconds.</p><button class="primary" id="ftShoot">Hold to shoot</button>');const b=$('ftShoot');b.onpointerdown=e=>{e.preventDefault();started=performance.now();b.setPointerCapture(e.pointerId);b.textContent='Release at 0.64 s'};b.onpointerup=()=>{if(started){let t=(performance.now()-started)/1000;started=0;take(clamp(1-Math.abs(t-.64)*2,0,1))}};};
+ if(shooter.side){while(attempt<count)take(.65)}else show('Ready')
+}
 function swipe(p){
  if(!handler||p.side===handler.side||p.steal>0||p.jump>0||p.stun>0)return
  let d=dist(p,handler);p.steal=1.15
@@ -787,6 +801,7 @@ function release(p,quality){
  const fade=!rush&&manual&&joystick()[0]<-.45&&d>2.2&&d<7.2
  const contest=pressure(p,fade)
  const points=shotValue(p)
+ if(!practice&&contest>.45&&rand()<.09){const defender=nearest(opps(p.side),p);if(defender){freeThrows(p,defender,points);return}}
  const skill=(p.attrs?(d<2.15?p.attrs[3]:d<3.8?p.attrs[5]:points===3?p.attrs[0]:p.attrs[1]):d<3.8?p.finish:p.shoot)/100
  let chance=(p.badges?(d<3.8?p.badges[1]:p.badges[0])*.012:0)+skill*.85+.08-Math.max(0,d-4)*.047-Math.max(0,d-8)*.11-contest*.34
  if(manual)chance+=(quality-.60)*.66+[.09,.015,-.04][level]-Math.max(0,d-9)*.033
@@ -1362,7 +1377,7 @@ function guide(){
  $('got').onclick=()=>{if(from==='paused')pauseScreen();else $('modal').hidden=true}
 }
 function stats(s){
- return '<table><tr><th>PLAYER</th><th>FG</th><th>PTS</th><th>AST</th><th>REB</th><th>STL</th><th>BLK</th></tr>'+mates(s).map(p=>'<tr><td>'+p.last+'</td><td>'+p.fg+'/'+p.fga+'</td><td>'+p.pts+'</td><td>'+p.ast+'</td><td>'+p.reb+'</td><td>'+p.stl+'</td><td>'+p.blk+'</td></tr>').join('')+'</table>'
+ return '<table><tr><th>PLAYER</th><th>FG</th><th>PTS</th><th>AST</th><th>REB</th><th>STL</th><th>BLK</th><th>FT</th><th>PF</th></tr>'+mates(s).map(p=>'<tr><td>'+p.last+'</td><td>'+p.fg+'/'+p.fga+'</td><td>'+p.pts+'</td><td>'+p.ast+'</td><td>'+p.reb+'</td><td>'+p.stl+'</td><td>'+p.blk+'</td><td>'+(p.ft||0)+'/'+(p.fta||0)+'</td><td>'+(p.fouls||0)+'</td></tr>').join('')+'</table>'
 }
 function menu(){
  if(careerGame){if(phase==='paused'&&!confirm('Leave this game? The result and earnings will not count.'))return;clearInput();careerHub();return}
@@ -1387,6 +1402,7 @@ function panel(over=false,tab=0){
  const controls=document.createElement('div');controls.className='flex';
  controls.innerHTML='<button id="teamTimeout" '+(!fullGame||timeouts[0]===0?'disabled':'')+'>Timeout ('+timeouts[0]+')</button><button id="meterToggle">Meter: '+['Bar','Arc','Vertical'][meterStyle]+'</button>';
  $('resume').before(controls);
+ if(!practice&&!flight&&!loose&&bench.length){const b=document.createElement('button');b.textContent='Substitute tired teammate';$('resume').before(b);b.onclick=()=>{const candidates=mates(0).filter(p=>!p.star&&p!==handler);const out=candidates.sort((a,b)=>(a.energy??1)-(b.energy??1))[0];if(!out)return;const j=bench.findIndex(p=>p.i===out.i);if(j<0)return;const incoming=bench[j];Object.assign(incoming,{x:out.x,y:out.y,vx:0,vy:0,face:out.face});players[players.indexOf(out)]=incoming;bench[j]=out;if(active===out)active=incoming;announce(incoming.name+' checks in',1);panel(false,tab)}}
  $('teamTimeout').onclick=()=>{if(timeouts[0]>0&&fullGame){timeouts[0]--;announce('Team timeout',2);panel(false,tab)}};
  $('meterToggle').onclick=()=>{meterStyle=(meterStyle+1)%3;panel(false,tab)};
  $('handed').onclick=()=>{lefty=!lefty;document.body.classList.toggle('lefty',lefty);savePrefs();panel(false,tab)};$('help').onclick=guide;$('toggleSound').onclick=()=>{toggleSound();panel(false,tab)}}

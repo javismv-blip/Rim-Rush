@@ -228,6 +228,9 @@ summary{font-weight:bold;cursor:pointer}details[open]>*{margin:9px 0}
 #buttons{scale:var(--button-size,1);transform-origin:center bottom;opacity:var(--control-opacity,1)}
 .controlSettings input[type=range]{width:100%;accent-color:var(--lime)}
 .controlSettings label{display:block;margin:8px 0}
+html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#play,#play *,#stage{touch-action:none!important}
+#play input,#play select{font-size:16px}
 </style>
 <canvas id="stage"></canvas>
 <div id="screen"><div id="lobby">
@@ -1061,7 +1064,9 @@ function tick(dt){
 }
 let standCache=null,arenaCache=null,scale=1,cy=0,tilt=.61,lift=.80,backgroundScale=1
 function resize(){
- W=innerWidth;H=innerHeight;portrait=H>W
+ const layoutW=document.documentElement.clientWidth||innerWidth,layoutH=document.documentElement.clientHeight||innerHeight;
+ if(W&&H&&Math.abs(layoutW-W)<3&&Math.abs(layoutH-H)<3)return;
+ W=layoutW;H=layoutH;portrait=H>W
  D=Math.min(devicePixelRatio||1,2,2100/Math.max(W,H))
  canvas.width=W*D;canvas.height=H*D
  canvas.style.width=W+'px';canvas.style.height=H+'px'
@@ -1504,7 +1509,14 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyQ')action(2)
 })
 window.addEventListener('keyup',e=>{delete keys[e.code];if(e.code==='Space')shootEnd()})
-window.addEventListener('resize',resize)
+function gameplayTouch(e){return phase==='live'&&!$('play').hidden}
+for(const name of ['gesturestart','gesturechange','gestureend','dblclick']){
+ document.addEventListener(name,e=>{if(gameplayTouch(e)&&e.cancelable)e.preventDefault()},{passive:false,capture:true})
+}
+for(const name of ['touchstart','touchmove']){
+ document.addEventListener(name,e=>{if(gameplayTouch(e)&&e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false,capture:true})
+}
+window.addEventListener('resize',()=>{if(window.visualViewport&&Math.abs(window.visualViewport.scale-1)>.02)return;resize()})
 window.addEventListener('blur',()=>{if(phase==='live')pauseScreen()})
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&phase==='live')pauseScreen()})
 document.addEventListener('contextmenu',e=>{if(phase==='live')e.preventDefault()})

@@ -500,8 +500,9 @@ function settle(d,star,forUs,against){
   if(won)result.bonus=150
  }
  result.sponsor=d.deal===2&&won?45:0
- result.pay=production+result.sponsor+(won?125:0)+(mission?75:0)+result.bonus
+ result.salary=d.salary||50;result.pay=result.salary+production+result.sponsor+(won?125:0)+(mission?75:0)+result.bonus
  d.bank+=result.pay;d.earned+=result.pay;d.last=result;d.results.push(result)
+ if(finished(d)){d.awards=d.awards||[];if(d.stage==='champion')d.awards.push('Season '+d.season+' · Champion');if(d.results.reduce((a,r)=>a+r.pts,0)/d.results.length>=20)d.awards.push('Season '+d.season+' · Scoring star');if(d.w>=7)d.awards.push('Season '+d.season+' · Elite season')}
  if(finished(d))d.history.unshift({season:d.season,record:d.w+'–'+d.l,ending:d.stage==='champion'?'Champion':stage==='regular'?'Missed playoffs':titleStage({...d,stage})})
  return result
 }
@@ -569,20 +570,22 @@ function careerHub(keepScroll=false){
  <div class="box training"><div class="row"><b>Training</b><span class="eyebrow">+3 per upgrade</span></div>
  ${d.ratings.map((v,i)=>'<div class="flex"><div class="grow"><div class="stat"><small>'+ratingNames[i]+'</small><b>'+v+'</b></div><div class="track"><i style="width:'+v+'%;background:var(--hi)"></i></div></div><button class="buy" id="buy'+i+'" '+(d.bank<price(d,i)?'disabled':'')+'>'+(v===99?'MAX':cash(price(d,i)))+'</button></div>').join('')}
  <p class="fine">Win +$125 · Your points +$20 each · Assist +$15 · Rebound, block or steal +$10 each. Ratings cap at 99.</p></div>
+ <div class="box"><b>Signature dunk package</b><select id="signature"><option value="power">Two-hand power</option><option value="tomahawk">Tomahawk</option><option value="windmill">Windmill</option></select><p class="fine">Contact animation activates automatically against nearby defenders.</p></div>
  <details class="box"><summary>Detailed attributes &amp; badges</summary><p class="fine">${d.body[0]} in · ${d.body[1]} lb · ${d.body[2]} in wingspan</p>
  ${d.attrs.map((v,i)=>'<div class="row"><span>'+attrNames[i]+' · '+v+'/'+buildCaps(d)[i]+'</span><button class="tiny" id="attr'+i+'" '+(v>=buildCaps(d)[i]||d.bank<100?'disabled':'')+'> $100 +2</button></div>').join('')}
  ${badgeNames.map((n,i)=>'<div class="row"><b>'+n+'</b><span>'+['Locked','Bronze','Silver','Gold','Hall of Fame','Legend'][badgeTier(d,i)]+' · '+d.xp[i]+' XP</span></div>').join('')}</details>
  <details class="box"><summary>Game log &amp; season history</summary>
- <p class="fine">Career earnings ${cash(d.earned)} · ${d.games} games</p>
+ <p class="fine">Contract: ${cash(d.salary||50)} per game · Awards: ${(d.awards||[]).join(' / ')||'None yet'}</p><p class="fine">Career earnings ${cash(d.earned)} · ${d.games} games</p>
  ${d.results.map(r=>'<div class="row sub"><b>'+teams[r.op].abbr+' · '+(r.won?'W':'L')+'</b><span>'+r.forUs+'–'+r.against+' · '+r.pts+' PTS</span><b>+'+cash(r.pay)+'</b></div>').join('')}
  ${d.history.map(h=>'<div class="row sub">S'+h.season+' · '+h.record+'<b>'+h.ending+'</b></div>').join('')}</details>
  <p class="fine">Saved on this device only. Finish a game to earn rewards. In-game money has no cash value.</p>
  <button class="ghost" id="restartCareer">Start a different career</button>
  </section>`)
  drawCard($('playerCard'),p)
+ $('signature').value=d.signature||'power';$('signature').onchange=e=>{d.signature=e.target.value;persist()};
  d.attrs.forEach((v,i)=>$('attr'+i).onclick=()=>{if(d.bank>=100&&d.attrs[i]<buildCaps(d)[i]){d.bank-=100;d.attrs[i]=Math.min(buildCaps(d)[i],d.attrs[i]+2);persist();careerHub(true);$('attr'+i).closest('details').open=true}})
  $('homeMenu').onclick=closeCareer
- $('nextGame').onclick=()=>{if(done){season(d);persist();careerHub()}else if(decision(d))scene(d,decision(d));else startCareerGame()}
+ $('nextGame').onclick=()=>{if(done){offseason(d)}else if(decision(d))scene(d,decision(d));else startCareerGame()}
  if(!done){
   $('goalSelect').value=d.mission
   $('goalSelect').onchange=e=>{d.mission=+e.target.value;persist()}
@@ -592,6 +595,12 @@ function careerHub(keepScroll=false){
  $('restartCareer').onclick=()=>{if(confirm('Create a new player? Signing a new contract replaces this career, including earnings and titles.'))createCareer()}
  if(keepScroll)$('modal').scrollTop=old
 }
+function offseason(d){
+ modal('<h2>Free agency</h2><p>Choose your next team and sign a one-season contract. Your player, badges and earnings carry over.</p><select id="offerTeam">'+options(nba)+'</select><p id="offerSalary"></p><button class="primary" id="acceptOffer">Sign contract</button><button id="returnHub">Back</button>');
+ $('offerTeam').value=d.team;const salary=()=>50+Math.floor(d.total/Math.max(1,d.games))*3+(d.rings*15)+(+$('offerTeam').value===d.team?15:0);
+ const show=()=>{$('offerSalary').textContent=cash(salary())+' per game, plus performance bonuses'};show();$('offerTeam').onchange=show;
+ $('acceptOffer').onclick=()=>{d.salary=salary();d.team=+$('offerTeam').value;season(d);persist();careerHub()};$('returnHub').onclick=()=>careerHub()
+}
 function startCareerGame(){
  if(!beforeCareer)beforeCareer=[team,rival,starter]
  team=career.team;rival=nextOpponent(career);starter=career.pos
@@ -599,7 +608,7 @@ function startCareerGame(){
 }
 function payout(){
  if(!careerGame||gameSettled)return
- const star=players[starter];ensureBuild(career);career.xp=career.xp.map((v,i)=>v+[star.fg*3,star.pts,star.ast*5, (star.stl+star.blk)*6+star.reb*2][i]);
+ const star=players[starter];ensureBuild(career);career.xp=career.xp.map((v,i)=>v+[(star.fg||0)*3,star.pts,star.ast*5, (star.stl+star.blk)*6+star.reb*2][i]);
  const r=settle(career,star,score[0],score[1])
  gameSettled=true;persist()
  receipt='<div class="box"><div class="row"><b>Game earnings</b><b class="balance">+'+cash(r.pay)+'</b></div><p class="fine">Stats '+cash(r.production)+' · Win '+cash(r.won?125:0)+' · Challenge '+cash(r.mission?75:0)+' · Deal '+cash(r.sponsor)+' · Playoffs '+cash(r.bonus)+'</p><p>'+story(career)+'</p></div>'
@@ -757,7 +766,7 @@ function bestTarget(p){
  for(const m of mates(p.side)){
   if(m===p)continue
   const d=Math.max(.01,dist(m,p)),alignment=(x*(m.x-p.x)+y*(m.y-p.y))/d
-  const rating=alignment*14+Math.min(4,openness(m))-.21*dist(m,rim(p.side))-.055*d
+  const rating=alignment*14+Math.min(4,openness(m))*1.4-.21*dist(m,rim(p.side))-.055*d+(m.shoot-75)*.045
   if(rating>best){target=m;best=rating}
  }
  return target
@@ -765,7 +774,7 @@ function bestTarget(p){
 function pass(p,to){
  if(!to||p!==handler||p.wind||dead||p.stun>0||to===p||to.side!==p.side)return
  const length=dist(p,to)
- flight={type:'pass',p,to,start:{x:p.x,y:p.y,z:1.35},t:0,dur:clamp(length/21,.17,.75)}
+ flight={type:'pass',p,to,start:{x:p.x,y:p.y,z:1.35},t:0,dur:clamp(length/(16+(p.attrs?.[7]||80)*.065),.17,.75)}
  handler=null;charging=false;if(!p.side&&!locked())active=to
  beep(245,.12,.025,'triangle',450)
 }
@@ -791,7 +800,8 @@ function release(p,quality){
  if(d>10)chance=Math.min(chance,.19/(1+(d-10)*.65))
  const made=rand()<clamp(chance,.025,green?1:.97)
  const ang=rand()*TAU
- flight={type:'shot',p,t:0,start:{x:p.x+p.face*.24,y:p.y,z:2.04+p.height},dur:dunk?.35:clamp(.49+d*.053,.53,1.55),dunk,points,made,green,hoop,offset:[cos(ang)*.36,sin(ang)*.36],d}
+ const dunkStyle=dunk?(contest>.35?'contact':p.star&&career.signature?career.signature:['power','tomahawk','windmill'][p.i%3]):'';
+ flight={dunkStyle,type:'shot',p,t:0,start:{x:p.x+p.face*.24,y:p.y,z:2.04+p.height},dur:dunk?.35:clamp(.49+d*.053,.53,1.55),dunk,points,made,green,hoop,offset:[cos(ang)*.36,sin(ang)*.36],d}
  handler=null;p.wind=0;p.fga++;p.jump=.72;p.face=direction(p.side);charging=false
  if(manual){
   const timing=green?'Perfect':press<.17?'Quick':quality>.68?'Good':press<.64?'Early':'Late'
@@ -879,7 +889,7 @@ function bot(p,dt){
    return
   }
   if(cpuWait<=0){
-   const shootNow=shotClock<2.2||d<2.1||d<7.7&&(gap>2.35||shotClock<9||rand()<.26)
+   const shootNow=shotClock<2.2||d<2.1||d<7.7&&(gap>2.35||shotClock<6||rand()<.12+(p.shoot-65)*.006)
    if(shootNow){p.wind=[.93,.71,.54][level];p.face=dir;move(p,0,0,dt);return}
    if(d<12&&gap<2.65&&rand()<.72){pass(p,bestTarget(p));cpuWait=1;return}
    if(gap<1.8&&rand()<.55)dash(p)
@@ -949,7 +959,7 @@ function updateBall(dt){
  if(f.dunk){
   f.p.x=f.start.x+(f.hoop.x-direction(f.p.side)*.31-f.start.x)*t
   f.p.y=f.start.y*(1-t)
-  f.p.height=1.21*sin(t*PI*.56)
+  f.p.height=(f.dunkStyle==='windmill'?1.48:f.dunkStyle==='power'?1.05:1.28)*sin(t*PI*.56);if(f.dunkStyle==='contact'){const q=nearest(opps(f.p.side),f.p);if(q&&dist(q,f.p)<1.4){q.stun=.35;q.y=clamp(q.y+(q.y>=f.p.y?1:-1)*dt*2,-7,7)}}
  }
  const dest=passBall?f.to:f.hoop,ox=passBall||f.made?0:f.offset[0],oy=passBall||f.made?0:f.offset[1]
  ball={x:f.start.x+(dest.x+ox-f.start.x)*t,y:f.start.y+(dest.y+oy-f.start.y)*t,z:f.start.z+((passBall?1.25:3.05)-f.start.z)*t+4*t*(1-t)*(passBall?.5:f.dunk?.29:.63+f.d*.19)}
@@ -1182,6 +1192,7 @@ function playerArt(p){
   if(p.steal>.84){handX=face*.83;handY=neck+.1}
   if(p===handler&&i===face&&!raised){handX=face*.44;handY=Math.min(-.66,-ball.z*lift-.16);elbowY=neck+.17}
   if(raised){elbowX=i*.37;elbowY=neck-.3;handX=i*.24+(released?face*.36:0);handY=neck-(shoot?.12+load*.52:.81)}
+  if(flight?.dunk&&flight.p===p){const t=clamp(flight.t/flight.dur,0,1),style=flight.dunkStyle;if(style==='windmill'&&i===face){handX=face*.72*cos(t*TAU);handY=neck-.55-.65*sin(t*TAU);elbowX=handX*.55;elbowY=(neck+handY)/2}else if(style==='tomahawk'&&i===face){handX=face*(-.65+1.2*t);handY=neck-.95;elbowX=handX*.5}else if(style==='power'||style==='contact'){handX=i*.19+face*.3;handY=neck-.9;elbowY=neck-.45}}
   limb(i*.218,neck+.08,elbowX,elbowY,skin,.146)
   limb(elbowX,elbowY,handX,handY,p.i===1&&i===1?'#fff':skin,.119)
   oval(handX,handY,.09,.103,light,'#28181b',.018)

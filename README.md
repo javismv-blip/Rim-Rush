@@ -1,6 +1,6 @@
-# Rim Rush | Career Edition
+# Rim Rush | Pro Season
 
-A mobile 5-on-5 basketball game with 30 NBA franchise names, four original clubs, fictional players and original artwork. This unofficial game has no NBA affiliation.
+A mobile 5-on-5 basketball game with 30 NBA franchise names, 12 original clubs, fictional players and original artwork. This unofficial game has no NBA affiliation.
 
 ## Play
 
@@ -12,9 +12,21 @@ Choose **My career**, draft your player, and sign the in-game contract. You can 
 
 - Win five of eight regular-season games to qualify. Win your conference semifinal and final, then win two games in the best-of-three Finals.
 - After three games, choose a sponsorship. Before the playoffs, choose a training camp perk.
-- Wins pay $125. Your player earns $20 per point, $15 per assist and $10 per rebound, steal or block. Coach challenges pay $75. Postseason milestones earn extra rewards. All money is fictional.
-- Spend earnings on shooting, finishing, speed and defense, up to 99. Your balance, upgrades, rings and season history carry over.
+- The starting salary is $50 per game. Wins pay another $125. Your player earns $20 per point, $15 per assist and $10 per rebound, steal or block. Coach challenges pay $75. Postseason milestones earn extra rewards. All money is fictional.
+- Spend earnings on 16 attributes. Tap your measurements in Player lab to preview changes to your caps. Training above a new cap stays banked. Your balance, upgrades, rings and season history carry over.
 - The browser saves completed games and purchases locally. Leaving a match forfeits its progress. Clearing browser data erases the save.
+
+## Game day
+
+Career uses 30 NBA team names. Quick play includes 12 extra clubs. Team strengths and all player ratings are fictional.
+
+- Choose quarters from 45 seconds to 12 minutes. Ties add 30-second overtime periods. Tap TO while you have the ball to recover energy. You get two timeouts each half and one per overtime.
+- Earn eight badges through made baskets, assists, ankle breakers, rebounds, blocks and steals. Finish the game to save progress. Tiers run from Bronze to Legend.
+- Drive into the lane and start shooting near the rim with driving dunk at 78 or higher. For a standing dunk, stop near the rim with standing dunk at 80 or higher. Contact finishes also depend on strength and the defender. Select a signature package in the career hub.
+- After three games you can request a trade once per regular season. Free agency opens after the season.
+- Pause to substitute a teammate, adjust touch controls or choose a bar, arc, tower or ring meter. Release in green for the best timing, including on free throws.
+
+The included build uses local browser storage. Optional Firebase account integration is inactive without a configured backend. Saves do not move automatically between different URLs or devices.
 
 ## Controls
 
@@ -26,9 +38,9 @@ Move with the joystick or WASD / arrows. Hold Shoot and release in green. The wi
 | E | Pass toward the stick | Switch |
 | Q | Crossover | Steal |
 
-Tap a teammate to pass or switch in whole-team mode. Pause or Esc opens stats, replay, hand preference and sound controls.
+Drag anywhere on the joystick half of the screen to move. Tap a teammate on the other half to pass or switch in whole-team mode. Pause or Esc opens stats, replay, hand preference and sound controls.
 
-Quick games include races to 11 and 21, a timed game, practice, City Cup and 3PT Rush.
+Quick games include races to 11 and 21, a four-quarter game, practice, City Cup and 3PT Rush.
 
 ## Verification
 

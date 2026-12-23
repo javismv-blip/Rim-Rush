@@ -19,8 +19,8 @@ begin();quarter=4;clock=.01;score=[0,1];active.x=7;release(active,1);flight.made
 console.log('Movement, passes, shot clock, steal, block, practice, timed shot, dunk, fadeaway, overtime, clock and buzzer verified')
 for(let L=0;L<3;L++){
  let gameTime=0,home=0,away=0,cpuShots=0,blocks=0
- for(let game=0;game<12;game++){
-  $('mode').selectedIndex=game%3;$('level').selectedIndex=L;team=game%4;rival=(team+1)%4;starter=game%5;begin()
+ for(let roundIndex=0;roundIndex<12;roundIndex++){
+  $('mode').selectedIndex=roundIndex%3;$('level').selectedIndex=L;team=roundIndex%4;rival=(team+1)%4;starter=roundIndex%5;begin()
   for(let j=0;j<60*450&&["live","break"].includes(phase);j++){
    if(phase==="break"){nextPeriod();continue}
    if(!dead&&handler===active){
@@ -35,7 +35,7 @@ for(let L=0;L<3;L++){
     for(let p of players)assert(Number.isFinite(p.x)&&Number.isFinite(p.y)&&Math.abs(p.x)<=13.5&&Math.abs(p.y)<=7.1)
     assert.equal(active.side,0)
     if(handler?.side===0)assert.equal(active,handler)
-    for(let s=0;s<=1;s++)assert.equal(mates(s).reduce((a,p)=>a+p.pts,0),score[s])
+    for(let s=0;s<=1;s++)assert.equal(mates(s).concat(s?game.away:bench).reduce((a,p)=>a+p.pts,0),score[s])
    }
   }
   assert.equal(phase,'over')
@@ -104,8 +104,8 @@ result(d,false);assert.equal(decision(d),'deal')
 d.deal=2;assert.equal(result(d,true).pay,465)
 let old=d.skills[0],money=d.bank
 assert(train(d,0));assert.equal(d.skills[0],old+3);assert.equal(d.bank,money-100)
-d.bank=50000
-for(let i=0;i<16;i++){while(train(d,i)){}assert.equal(d.skills[i],limits(d.body)[i]);assert(!train(d,i))}
+d.bank=250000
+for(let i=0;i<31;i++){while(train(d,i)){}assert.equal(d.skills[i],limits(d.body)[i]);assert(!train(d,i))}
 const memory=new Map()
 global.localStorage={getItem:k=>memory.get(k)||null,setItem:(k,v)=>memory.set(k,v)}
 career=d;persist();assert.deepEqual(readSave(),d)
@@ -146,7 +146,7 @@ delete oldSave.skills;delete oldSave.body;delete oldSave.badges;delete oldSave.r
 oldSave.bank=755;oldSave.rings=1
 memory.set(saveKey,JSON.stringify(oldSave))
 career=buildUp(readSave())
-assert.equal(career.bank,755);assert.equal(career.rings,1);assert.equal(career.skills.length,16)
+assert.equal(career.bank,755);assert.equal(career.rings,1);assert.equal(career.skills.length,31)
 const small=limits(bodyOf(0)),big=limits(bodyOf(4))
 assert(small[0]>big[0]&&small[7]>big[7]&&big[5]>small[5]&&big[11]>small[11])
 assert(new Set(teams.map(t=>teamRating(t.id))).size>=10)
@@ -172,7 +172,7 @@ for(let q=1;q<=4;q++){
  if(q===2){assert.equal(timeouts,2);assert.equal(active.energy,100)}
 }
 assert.equal(phase,'over');assert.equal(lines.length,4)
-assert(readSave().badges.every((n,i)=>rank(n,i)===3))
+assert(readSave().badges.slice(0,8).every((n,i)=>rank(n,i)===3))
 careerGame=false;$('mode').selectedIndex=2;begin()
 const defender=players[5]
 active.x=11.2;defender.x=11.9;defender.y=0
@@ -189,10 +189,86 @@ delete imported.raw;delete imported.badges
 imported.attrs=[87,83,86,94,91,88,83,82,85,90,87,78,88,81,89];imported.body=[80,220,84];imported.xp=[500,1000,100,30]
 buildUp(imported)
 assert.equal(imported.body.h,80);assert.equal(imported.raw[4],94);assert.equal(imported.raw[15],89)
-assert.deepEqual(imported.badges.map(rank),[4,4,5,5,2,2,1,1])
+assert.deepEqual(imported.badges.slice(0,8).map(rank),[4,4,5,5,2,2,1,1])
 begin();const sub=players[2];sub.energy=10;substitute()
 assert.notEqual(sub,players[2]);assert.equal(sub,bench[2]);step(.2);assert(sub.energy>10)
 career=imported;career.signature='windmill';startCareerGame()
 active.x=10.9;active.vx=5;shootStart();shootEnd();assert.equal(flight.pack,'windmill')
 step(.27);assert(Number.isFinite(ball.x+ball.z))
 console.log('Imported builds, all five tiers, bench substitutions and windmill package verified')
+
+// Rising Stars integration
+assert.equal(skills.length,31);assert.equal(badgeDefs.length,48)
+for(const [i,b] of badgeDefs.entries())assert.equal(rank(b[4]*32,i),6)
+for(const t of nba){
+ const squad=roster(t.id);assert.equal(squad.length,15)
+ for(const p of squad){assert(!p.name.includes('undefined'));assert.equal(p.skills.length,31)}
+}
+for(const n of [8,29,82]){
+ const save=fixture();save.seasonSize=n;save.longSeries=true;season(save)
+ assert.equal(save.schedule.length,n+3)
+ for(let i=0;i<n;i++)result(save,true)
+ assert.equal(save.stage,'semi')
+ for(let i=0;i<12;i++)result(save,true)
+ assert.equal(save.stage,'champion')
+ career=save;persist();assert.equal(buildUp(readSave()).seasonSize,n)
+}
+const longSeason=fixture();longSeason.seasonSize=82;season(longSeason)
+for(let i=0;i<82;i++)result(longSeason,i<41)
+assert.equal(longSeason.stage,'playin');result(longSeason,true);assert.equal(longSeason.stage,'semi')
+career=fixture();career.path=0
+for(let i=0;i<5;i++){
+ startCareerGame();active.pts=5;score=[5,3];finishGame()
+ assert.equal(career.path,i+1);assert.equal(career.games,0)
+}
+assert(career.salary>=50&&career.pick>=1&&career.pick<=60)
+careerGame=false
+for(let i=0;i<21;i++){
+ $('mode').selectedIndex=i;starter=i%5;team=4;rival=26;$('level').selectedIndex=i%7
+ begin();assert.equal(format,i);assert.equal(players.length,practice?1:count*2)
+ step(.3)
+ if(i===6){assert.equal(bestTarget(active),null);doAction(1);assert.equal(handler,active)}
+ if(i===8){assert.equal(players.length,6);assert.equal(goal,15)}
+ if(i===10){
+  for(let j=0;j<5;j++){active.x=11;shootStart();step(.64);shootEnd();step(2)}
+  assert.equal(phase,'over');assert.equal(game.attempts,5);assert(score[0]>0)
+ }
+ if(i===11){assert.equal(quarter,4);assert.equal(score[1]-score[0],6)}
+ if(i===12){step(61);assert.equal(phase,'over')}
+ if(i===14){step(20);assert(players.some(p=>p.fga))}
+ for(const p of players)assert(Number.isFinite(p.x+p.y+p.vx+p.vy))
+}
+$('mode').selectedIndex=2;prefs.rules=1;starter=0;begin()
+assert.equal(shotClock,24)
+handler.x=1;tick(.01);handler.x=-1;tick(.01);assert(dead>0)
+begin();active.x=9;shootStart();step(.64);shootEnd();saveMatch()
+const stored=JSON.parse(memory.get(keySave));assert(stored.flight);restoreMatch(stored);assert.equal(flight.p,players[0]);step(2)
+begin();shotsAtLine(active,2);saveMatch();restoreMatch(JSON.parse(memory.get(keySave)))
+assert.equal(free.p,active);shootStart();step(.64);shootEnd();step(1);assert.equal(score[0],1)
+begin();for(let i=0;i<18;i++){step(.4);skillMove(i);assert(Number.isFinite(active.vx+active.vy))}
+game.bar=100;ignite();assert(game.power>elapsed)
+createGM(4,false);for(let i=0;i<34;i++)gmStep()
+assert(gm.done);assert(gm.board.every(x=>x.w+x.l===29));gmSeason();assert.equal(gm.year,2)
+console.log('Verified all formats, 450 roster slots, 48 Mythic thresholds, 31 attributes, 8/29/82 games, play-in, seven-game series, draft, match recovery, sim clocks and GM seasons')
+
+begin();clock=0;endPeriod();restoreMatch(JSON.parse(memory.get(keySave)));assert.equal(phase,'break');assert.equal(lines.length,1);nextPeriod();assert.equal(quarter,2)
+$('mode').selectedIndex=19;begin()
+for(let i=0;i<100&&phase==='live';i++)contestFinish({p:active,points:3},true)
+assert.equal(score[0],5);assert.equal(phase,'over')
+$('mode').selectedIndex=2;begin()
+global.devicePixelRatio=2
+const pen=new Proxy({}, {get(obj,key){
+ if(key in obj)return obj[key]
+ return (...args)=>{for(const a of args)if(typeof a==='number')assert(Number.isFinite(a),String(key)+' invalid at '+prefs.angle)
+ return {addColorStop(){},width:48}}
+}})
+c=pen;document.createElement=()=>({getContext:()=>pen})
+for(const [clientWidth,clientHeight] of [[390,825],[844,390]]){
+ document.documentElement={clientWidth,clientHeight}
+ for(let i=0;i<7;i++){prefs.angle=i;W=0;resize();render(.016);assert(Number.isFinite(tilt+scale+cam))}
+}
+console.log('Verified quarter recovery, HORSE letters and finite drawing coordinates for seven cameras in both orientations')
+career=fixture();career.stage='out';offseason(career);$('hangUp').onclick()
+assert.equal(readSave().retired,true);assert($('sheet').innerHTML.includes('legacy points'))
+$('comeback').onclick();assert.equal(readSave().retired,false)
+console.log('Verified retirement, save and comeback')

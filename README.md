@@ -1,47 +1,43 @@
-# Rim Rush | Pro Season
+# Rim Rush | Rising Stars
 
-A mobile 5-on-5 basketball game with 30 NBA franchise names, 12 original clubs, fictional players and original artwork. This unofficial game has no NBA affiliation.
+A mobile basketball game for one player against the computer. Play full-court 5-on-5, build a rookie, or run a franchise. The game uses 30 NBA franchise names and 12 original clubs. Players, team ratings and artwork are fictional. This independent project has no NBA affiliation.
 
-## Play
+Download the [project ZIP](https://github.com/javismv-blip/Rim-Rush/archive/refs/heads/main.zip), extract it and open index.html in a modern browser. For reliable saves, serve the directory over HTTP and use the same browser and address each time.
 
-Download the [project ZIP](https://github.com/javismv-blip/Rim-Rush/archive/refs/heads/main.zip), extract it and open index.html in a modern browser. All artwork, sound and gameplay run locally with no dependencies. Landscape shows more of the court. Use the same browser and origin to keep your save.
+## First possession
 
-## Career
+Drag anywhere on the movement half of the screen. Push to the edge to sprint. Follow the attack arrow and hold Shoot until the indicator reaches the target. Release to shoot. On defense, stay in front of the ball and time Block for the release.
 
-Choose **My career**, draft your player, and sign the in-game contract. You can control the whole team or lock onto your rookie. Move off the ball and tap **Call** for a pass or **Cut** to get open.
-
-- Win five of eight regular-season games to qualify. Win your conference semifinal and final, then win two games in the best-of-three Finals.
-- After three games, choose a sponsorship. Before the playoffs, choose a training camp perk.
-- The starting salary is $50 per game. Wins pay another $125. Your player earns $20 per point, $15 per assist and $10 per rebound, steal or block. Coach challenges pay $75. Postseason milestones earn extra rewards. All money is fictional.
-- Spend earnings on 16 attributes. Tap your measurements in Player lab to preview changes to your caps. Training above a new cap stays banked. Your balance, upgrades, rings and season history carry over.
-- The browser saves completed games and purchases locally. Leaving a match forfeits its progress. Clearing browser data erases the save.
-
-## Game day
-
-Career uses 30 NBA team names. Quick play includes 12 extra clubs. Team strengths and all player ratings are fictional.
-
-- Choose quarters from 45 seconds to 12 minutes. Ties add 30-second overtime periods. Tap TO while you have the ball to recover energy. You get two timeouts each half and one per overtime.
-- Earn eight badges through made baskets, assists, ankle breakers, rebounds, blocks and steals. Finish the game to save progress. Tiers run from Bronze to Legend.
-- Drive into the lane and start shooting near the rim with driving dunk at 78 or higher. For a standing dunk, stop near the rim with standing dunk at 80 or higher. Contact finishes also depend on strength and the defender. Select a signature package in the career hub.
-- After three games you can request a trade once per regular season. Free agency opens after the season.
-- Pause to substitute a teammate, adjust touch controls or choose a bar, arc, tower or ring meter. Release in green for the best timing, including on free throws.
-
-The included build uses local browser storage. Optional Firebase account integration is inactive without a configured backend. Saves do not move automatically between different URLs or devices.
-
-## Controls
-
-Move with the joystick or WASD / arrows. Hold Shoot and release in green. The window changes with defense, distance, ratings and difficulty. Pull left at midrange to fade away. Tap for a quick shot.
-
-| Action | Offense | Defense |
+| Touch | Keyboard | Action |
 | --- | --- | --- |
-| Space | Shoot | Block |
-| E | Pass toward the stick | Switch |
-| Q | Crossover | Steal |
+| Stick | WASD or arrows | Move |
+| Shoot / Block | Space | Shoot or contest |
+| Pass / Switch | E | Aim with the stick |
+| Cross / Steal | Q | Beat the defender or reach in |
+| Post | F | Back down a defender |
+| Lob | R | Find a finisher near the rim |
+| Power percentage | G | Activate at 100% |
 
-Drag anywhere on the joystick half of the screen to move. Tap a teammate on the other half to pass or switch in whole-team mode. Pause or Esc opens stats, replay, hand preference and sound controls.
+For a post fade, tap Post, swipe left from Cross and shoot within 1.6 seconds. Swipe up instead for a hook. See **Game room → Move list** for more combinations and controller bindings.
 
-Quick games include races to 11 and 21, a four-quarter game, practice, City Cup and 3PT Rush.
+## Game room
 
-## Verification
+- **Settings** has seven cameras, ten meter options including Off, shot timing, arc, graphics, sound and frame rate targets. Use Pause to adjust controls. Actual frame rate, vibration, announcer voices and controller support depend on the browser and device.
+- **Simulation** applies at the next timed game or playoff run. It adds 24/14-second clocks, backcourt and key limits, team fouls and five-minute overtime. Officiating is simplified.
+- **Modes** includes 21 formats. Try a one-on-one, a dunk contest, a clutch comeback or Coach mode. In HORSE the CPU attempts a simulated shot each round. Whoever misses while the other scores gets a letter.
+- **Front office** runs a separate franchise simulation with a fantasy draft, rotation, salary limits, injuries, trades and postseason. **League** lists rosters and power rankings.
+- **Game report** in the match menu includes a shot map and recent highlights. Save clip records the replay canvas without sound when the browser supports recording. Replays are temporary.
 
-Run `node test.cjs` in this directory with Node 20 or later. Tests use the game logic from the HTML, including 36 deterministic match simulations, qualification and elimination scenarios, saves, payouts, upgrades and control changes. Rendering and touch interactions require browser checks.
+## My career
+
+Choose **Game room → Career slots → New player** in an unused slot. Road to the draft has five playable showcases, a school choice and a draft interview. Direct to pros skips the showcases. Pick an 8, 29 or 82-game schedule. Win more than half your games for direct qualification. Choose longer playoff series for a best-of-seven challenge.
+
+Finish games to earn fictional money and progress across 48 badges with six tiers. Some badges contribute shared category bonuses. Spend earnings on 31 attributes in Player lab. Measurements affect caps. Driving dunks require at least 78 and standing dunks require 80. Strength and positioning affect contact finishes.
+
+Open **The Wire** for standings, awards, interviews, shot charts and special abilities. Test your max build in practice. At free agency, sign a new deal or retire to see your career retrospective. You can make a comeback later.
+
+## Saves and tests
+
+Three career slots and one interrupted match are stored locally. Pause before closing for a fresh checkpoint. Use **Game room → Resume** to recover it in the same career slot. Starting another match can replace the checkpoint. Leaving through the in-game menu abandons the game. Clearing site data erases progress. No account or cloud sync is required or enabled.
+
+Run `node test.cjs` from this directory with Node 20 or newer. The harness loads game logic directly from the HTML. It covers 36 seeded matches, mode checks, progression, saves, playoff outcomes and drawing coordinates with a mock canvas. Touch feel, recording support and real-world performance require device testing.

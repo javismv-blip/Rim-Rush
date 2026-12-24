@@ -198,7 +198,7 @@ step(.27);assert(Number.isFinite(ball.x+ball.z))
 console.log('Imported builds, all five tiers, bench substitutions and windmill package verified')
 
 // Rising Stars integration
-assert.equal(skills.length,31);assert.equal(badgeDefs.length,48)
+assert.equal(skills.length,31);assert.equal(badgeDefs.length,100)
 for(const [i,b] of badgeDefs.entries())assert.equal(rank(b[4]*32,i),6)
 for(const t of nba){
  const squad=roster(t.id);assert.equal(squad.length,15)
@@ -249,7 +249,7 @@ begin();for(let i=0;i<18;i++){step(.4);skillMove(i);assert(Number.isFinite(activ
 game.bar=100;ignite();assert(game.power>elapsed)
 createGM(4,false);for(let i=0;i<34;i++)gmStep()
 assert(gm.done);assert(gm.board.every(x=>x.w+x.l===29));gmSeason();assert.equal(gm.year,2)
-console.log('Verified all formats, 450 roster slots, 48 Mythic thresholds, 31 attributes, 8/29/82 games, play-in, seven-game series, draft, match recovery, sim clocks and GM seasons')
+console.log('Verified all formats, 450 roster slots, 100 Mythic thresholds, 31 attributes, 8/29/82 games, play-in, seven-game series, draft, match recovery, sim clocks and GM seasons')
 
 begin();clock=0;endPeriod();restoreMatch(JSON.parse(memory.get(keySave)));assert.equal(phase,'break');assert.equal(lines.length,1);nextPeriod();assert.equal(quarter,2)
 $('mode').selectedIndex=19;begin()
@@ -272,3 +272,58 @@ career=fixture();career.stage='out';offseason(career);$('hangUp').onclick()
 assert.equal(readSave().retired,true);assert($('sheet').innerHTML.includes('legacy points'))
 $('comeback').onclick();assert.equal(readSave().retired,false)
 console.log('Verified retirement, save and comeback')
+
+for(const side of [0,1]){
+ careerGame=false;$('mode').selectedIndex=0;begin();reset(side)
+ const shooter=handler,defense=opps(side)[0]
+ shooter.x=0;defense.x=direction(side)*.4;defense.y=shooter.y;jump(defense);defense.height=.93
+ release(shooter,.75);updateBall(.012)
+ assert.equal(defense.blk,1);assert(!available(shooter));assert(loose)
+ for(const p of players)if(p!==shooter)p.y=6
+ Object.assign(loose,{x:0,y:0,z:.2,vx:0,vy:0,vz:0,age:.3})
+ elapsed+=1.24;updateBall(.001);assert(!handler);give(shooter);assert(!handler)
+ elapsed+=.02;updateBall(.001);assert.equal(handler,shooter)
+ shooter.blockedUntil=elapsed+1;give(defense);defense.safe=0;swipe(shooter);assert.equal(handler,defense)
+ const mate=mates(side)[1];give(mate);pass(mate,shooter);assert.equal(handler,mate)
+ mate.x=0;mate.y=0;shooter.y=0;rebound(0,0,.2,0,0);loose.age=.4;updateBall(.01);assert.equal(handler,mate)
+}
+console.log('Block recovery verified for both sides, including rebounds, steals and passes')
+for(const t of nba){
+ const d=newPlayer('Seed Test',t.id,1,5,1,1);d.full=true;d.path=5;season(d)
+ for(let i=0;i<8;i++)result(d,true)
+ let n=0
+ while(!finished(d)&&n++<20){assert.notEqual(nextOpponent(d),t.id);result(d,true)}
+ assert.equal(d.rings,1);assert.equal(d.bracketTree.log.length,21);assert.equal(d.bracketTree.winner,t.id)
+}
+for(const seed of [7,8,9,10,11]){
+ const d=fixture();d.full=true;d.path=5
+ for(let i=4;i<=33;i++)d.standings[i]=[i===4?30-seed+.5:34-i,0]
+ d.standings[4][0]=30-seed+.5
+ seedTree(d);let rounds=0
+ while(!finished(d)&&rounds++<20)result(d,false)
+ assert.equal(d.stage,'out');assert.equal(d.bracketTree.log.length,21)
+}
+career=fixture();career.path=5;career.full=true;career.trust=20;startCareerGame()
+assert(game.waiting&&bench[starter].star);endPeriod();nextPeriod();assert(active&&players[starter].star)
+score=[12,2];finishGame();assert.equal(career.games,1);worldView(career)
+career.budgeted=true;career.bank=900;const oldSkill=career.raw[2];train(career,2);resetTraining(career);assert.equal(career.raw[2],oldSkill)
+studioLab(career);assert($('sheet').innerHTML.includes('Weight room'))
+career=fixture();career.junior=true;career.path=0;score=[0,1]
+for(let i=0;i<25;i++)campusResult(career,{pts:0,ast:0,reb:0,blk:0,stl:0})
+assert(career.campus.minor)
+for(let i=0;i<3;i++)campusResult(career,{pts:0,ast:0,reb:0,blk:0,stl:0})
+assert.equal(career.path,5)
+console.log('Verified league brackets, bench entry, studio refunds and undrafted call-up')
+careerGame=false;testHero=null;$('mode').selectedIndex=0;begin()
+const denied=active,deniedIndex=players.indexOf(denied);swat(players[5],{p:denied});elapsed=.5;saveMatch()
+restoreMatch(JSON.parse(memory.get(keySave)));assert(!available(players[deniedIndex]));elapsed=1.25;assert(available(players[deniedIndex]))
+begin();active.x=10;glass();assert(flight.glass);updateBall(.8);assert(flight?.lob)
+begin();passGesture(0,40);assert.equal(flight.kind,'bounce');updateBall(.04);assert(Number.isFinite(ball.z))
+begin();passGesture(-42,0);assert(handler.fake>elapsed)
+begin();prefs.angle=4;active.x=11.2;active.skills[5]=98;active.skills[28]=80;shootStart()
+for(let i=0;i<=10;i++){prefs.dunkShape=i;drawMeter(active)}
+career=fixture();career.full=true;career.path=5;career.season=3;season(career)
+assert(career.newClass.length>=30);assert(career.pool[4].length===5);startCareerGame();step(.3);render(.016)
+assert(!signatureAllowed(Array(31).fill(80),'360'))
+assert(signatureAllowed(Array(31).fill(95),'legs'))
+console.log('Verified saved block timer, glass lob, pass gestures, dunk meters, rookie generation and signature gates')
